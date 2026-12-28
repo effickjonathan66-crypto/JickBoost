@@ -1,0 +1,237 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101426">
+  <title>My Orders | JickBoost</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #101426;
+      color: #fff;
+      min-height: 100vh;
+    }
+
+    header {
+      padding: 20px;
+      background: #171d33;
+      border-bottom: 1px solid #292f49;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .logo {
+      font-size: 23px;
+      font-weight: bold;
+      color: white;
+      text-decoration: none;
+    }
+
+    .logo span {
+      color: #9b72ff;
+    }
+
+    .back {
+      color: #c3aaff;
+      text-decoration: none;
+      font-size: 14px;
+    }
+
+    main {
+      max-width: 900px;
+      margin: 35px auto;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 28px;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      color: #a5abc1;
+      margin-bottom: 25px;
+      line-height: 1.5;
+    }
+
+    .card {
+      background: #191f36;
+      border: 1px solid #2b3350;
+      border-radius: 15px;
+      padding: 25px;
+      margin-bottom: 18px;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 55px 20px;
+    }
+
+    .empty-icon {
+      font-size: 45px;
+      margin-bottom: 18px;
+    }
+
+    .empty h2 {
+      margin-bottom: 10px;
+      font-size: 21px;
+    }
+
+    .empty p {
+      color: #a5abc1;
+      line-height: 1.6;
+      margin-bottom: 22px;
+    }
+
+    .button {
+      display: inline-block;
+      background: #8055f5;
+      color: white;
+      padding: 13px 22px;
+      border-radius: 9px;
+      text-decoration: none;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+    }
+
+    .button:hover {
+      background: #7045df;
+    }
+
+    .secondary {
+      background: #292f49;
+      margin-left: 8px;
+    }
+
+    .account {
+      color: #a5abc1;
+      font-size: 13px;
+      margin-bottom: 15px;
+      word-break: break-word;
+    }
+
+    .status {
+      color: #f5c66a;
+      font-size: 13px;
+      margin-top: 12px;
+    }
+
+    footer {
+      text-align: center;
+      color: #777f99;
+      padding: 25px;
+      font-size: 13px;
+    }
+
+    @media(max-width: 500px) {
+      main {
+        margin-top: 20px;
+        padding: 15px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+
+      .card {
+        padding: 20px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <a href="index.html" class="logo">Jick<span>Boost</span></a>
+  <a href="dashboard.html" class="back">← Dashboard</a>
+</header>
+
+<main>
+  <h1>My Orders</h1>
+  <p class="subtitle">
+    View and manage your JickBoost service orders.
+  </p>
+
+  <div class="card">
+    <p class="account" id="accountEmail">Checking your account...</p>
+    <div id="ordersArea">
+      Loading your orders...
+    </div>
+  </div>
+</main>
+
+<footer>
+  © 2026 JickBoost. All rights reserved.
+</footer>
+
+<script>
+  const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+  const SUPABASE_PUBLISHABLE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+
+  const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY
+  );
+
+  async function loadOrders() {
+    const area = document.getElementById("ordersArea");
+    const email = document.getElementById("accountEmail");
+
+    try {
+      const { data: authData, error: authError } =
+        await supabaseClient.auth.getUser();
+
+      if (authError || !authData.user) {
+        window.location.href = "login.html";
+        return;
+      }
+
+      email.textContent = "Account: " + authData.user.email;
+
+      area.innerHTML = `
+        <div class="empty">
+          <div class="empty-icon">📦</div>
+          <h2>No orders yet</h2>
+          <p>
+            You haven't placed any service orders yet.
+            Explore our services and submit your first request.
+          </p>
+          <a href="services.html" class="button">
+            Explore Services
+          </a>
+          <a href="dashboard.html" class="button secondary">
+            Dashboard
+          </a>
+        </div>
+        <p class="status">
+          Order history will appear here once order processing
+          and the order database are connected.
+        </p>
+      `;
+
+    } catch (error) {
+      area.innerHTML = `
+        <p>Unable to load your account. Please refresh the page.</p>
+      `;
+    }
+  }
+
+  loadOrders();
+</script>
+
+</body>
+</html>
