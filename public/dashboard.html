@@ -7,47 +7,62 @@
 <meta name="theme-color" content="#7047D7">
 <title>JickBoost | Dashboard</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#F5F5F8;color:#252238}
-header{height:65px;background:white;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #eee}
+header{height:65px;background:white;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #eee;position:sticky;top:0;z-index:10}
 .logo{font-size:23px;font-weight:800;color:#7047D7}
 .menu{font-size:25px;cursor:pointer}
 .layout{display:flex}
-aside{width:240px;background:white;min-height:calc(100vh - 65px);padding:20px;position:fixed;left:0;top:65px;z-index:5;display:none}
+aside{width:240px;background:white;min-height:calc(100vh - 65px);padding:20px;position:fixed;left:0;top:65px;z-index:5;display:none;overflow-y:auto}
 aside.open{display:block}
 aside a{display:block;padding:14px 12px;color:#51417B;text-decoration:none;border-radius:8px;margin-bottom:5px;font-size:14px}
 aside a:hover,aside a.active{background:#F1ECFC;color:#7047D7}
 main{width:100%;max-width:1100px;margin:auto;padding:22px 16px}
 h2{font-size:23px;margin:5px 0}
-.muted{color:#888;font-size:14px}
+h3{font-size:17px;margin:0 0 16px}
+.muted{color:#888;font-size:14px;line-height:1.5}
 .balance{background:#7047D7;color:white;padding:23px;border-radius:15px;margin:22px 0}
 .balance small{opacity:.85}
 .amount{font-size:34px;font-weight:bold;margin:12px 0}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
 button{border:0;border-radius:9px;padding:12px 16px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
 .white{background:white;color:#7047D7}
 .primary{background:#7047D7;color:white}
+.secondary{background:#F1ECFC;color:#7047D7}
 .card{background:white;border-radius:13px;padding:18px;margin-bottom:16px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .stat{background:white;padding:17px;border-radius:12px}
 .stat strong{display:block;font-size:21px;margin-top:9px}
-h3{font-size:17px;margin:0 0 16px}
-input{width:100%;padding:13px;border:1px solid #ddd;border-radius:8px;margin:7px 0 14px;font-size:15px}
+input,select,textarea{width:100%;padding:13px;border:1px solid #ddd;border-radius:8px;margin:7px 0 14px;font-size:15px;background:white;color:#252238}
 label{font-size:13px;font-weight:bold}
 .page{display:none}
 .page.active{display:block}
 .item{padding:14px 0;border-bottom:1px solid #eee;font-size:14px}
-#notice{margin-top:12px;font-size:13px}
+#notice{margin-top:12px;font-size:13px;color:#7047D7;line-height:1.5}
+.category-card{background:white;border:1px solid #eee;border-radius:13px;padding:18px 10px;text-align:center;cursor:pointer;min-height:115px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#35285D}
+.category-card:active,.category-card.selected{border:2px solid #7047D7;background:#F1ECFC}
+.category-icon{width:43px;height:43px;border-radius:12px;background:#F1ECFC;color:#7047D7;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:bold}
+.category-name{font-size:14px;font-weight:bold}
+.service-card{border:1px solid #eee;border-radius:11px;padding:15px;margin-bottom:12px}
+.service-card h4{margin:0 0 8px;font-size:15px}
+.service-price{color:#7047D7;font-weight:bold;margin:10px 0}
+.tag{display:inline-block;background:#F1ECFC;color:#7047D7;padding:5px 9px;border-radius:20px;font-size:11px;margin-bottom:8px}
+.notice-box{background:#F1ECFC;color:#51417B;padding:13px;border-radius:9px;font-size:13px;line-height:1.5;margin:12px 0}
+.empty{text-align:center;padding:25px 12px;color:#888;font-size:14px}
 @media(min-width:800px){
 aside{display:block;position:static;min-height:calc(100vh - 65px)}
 main{margin-left:0}
 .layout{align-items:flex-start}
+.menu{display:none}
+.category-grid{grid-template-columns:repeat(3,1fr)}
 }
 </style>
 </head>
-<body>
 
+<body>
 <header>
 <div class="logo">JickBoost</div>
 <div class="menu" onclick="toggleMenu()">☰</div>
@@ -55,19 +70,21 @@ main{margin-left:0}
 
 <div class="layout">
 <aside id="sidebar">
-<a href="#" onclick="showPage('home')" class="active">⌂ Dashboard</a>
-<a href="#" onclick="showPage('deposit')">＋ Add Funds</a>
-<a href="#" onclick="showPage('withdraw')">↗ Withdraw</a>
-<a href="#" onclick="showPage('referral')">♧ Referral Rewards</a>
-<a href="#" onclick="showPage('transfer')">⇄ Transfer Rewards</a>
-<a href="#" onclick="showPage('orders')">▤ My Orders</a>
-<a href="#" onclick="showPage('history')">◷ Transactions</a>
-<a href="#" onclick="showPage('profile')">⚙ My Account</a>
+<a href="#" onclick="showPage('home',this)" class="active">⌂ Dashboard</a>
+<a href="#" onclick="showPage('services',this)">▦ Services</a>
+<a href="#" onclick="showPage('deposit',this)">＋ Add Funds</a>
+<a href="#" onclick="showPage('withdraw',this)">↗ Withdraw</a>
+<a href="#" onclick="showPage('referral',this)">♧ Referral Rewards</a>
+<a href="#" onclick="showPage('transfer',this)">⇄ Transfer Rewards</a>
+<a href="#" onclick="showPage('orders',this)">▤ My Orders</a>
+<a href="#" onclick="showPage('history',this)">◷ Transactions</a>
+<a href="#" onclick="showPage('profile',this)">⚙ My Account</a>
 <a href="#" onclick="logout()">↪ Logout</a>
 </aside>
 
 <main>
 
+<!-- DASHBOARD -->
 <section id="home" class="page active">
 <h2>Dashboard</h2>
 <p class="muted">Welcome to your JickBoost account.</p>
@@ -89,23 +106,93 @@ main{margin-left:0}
 <div class="card" style="margin-top:18px">
 <h3>Quick actions</h3>
 <div class="actions">
+<button class="primary" onclick="showPage('services')">Browse Services</button>
 <button class="primary" onclick="showPage('deposit')">Add Funds</button>
-<button class="primary" onclick="showPage('referral')">Refer Friends</button>
 <button class="primary" onclick="showPage('orders')">My Orders</button>
 </div>
 </div>
 </section>
 
+<!-- SERVICES MARKETPLACE -->
+<section id="services" class="page">
+<h2>Services</h2>
+<p class="muted">Choose a category to explore our available services.</p>
+
+<div class="grid category-grid" id="categoryGrid">
+
+<div class="category-card" onclick="selectCategory('TikTok',this)">
+<div class="category-icon">♪</div>
+<div class="category-name">TikTok</div>
+</div>
+
+<div class="category-card" onclick="selectCategory('YouTube',this)">
+<div class="category-icon">▶</div>
+<div class="category-name">YouTube</div>
+</div>
+
+<div class="category-card" onclick="selectCategory('Instagram',this)">
+<div class="category-icon">◎</div>
+<div class="category-name">Instagram</div>
+</div>
+
+<div class="category-card" onclick="selectCategory('Facebook',this)">
+<div class="category-icon">f</div>
+<div class="category-name">Facebook</div>
+</div>
+
+<div class="category-card" onclick="selectCategory('Telegram',this)">
+<div class="category-icon">➤</div>
+<div class="category-name">Telegram</div>
+</div>
+
+<div class="category-card" onclick="selectCategory('Other Services',this)">
+<div class="category-icon">✦</div>
+<div class="category-name">Other Services</div>
+</div>
+
+</div>
+
+<div class="card" style="margin-top:20px">
+<h3 id="servicesHeading">Available Services</h3>
+<p class="muted" id="servicesDescription">Select a category above to see its services.</p>
+<div id="servicesList">
+<div class="empty">Choose a category to continue.</div>
+</div>
+</div>
+
+<div class="card" id="orderFormCard" style="display:none">
+<h3>Service Details</h3>
+<p id="selectedServiceName" class="muted"></p>
+
+<label>Target link / username</label>
+<input id="targetLink" placeholder="Paste your profile or post link">
+
+<label>Quantity</label>
+<input type="number" id="orderQuantity" min="1" placeholder="Enter quantity" oninput="calculateOrderPrice()">
+
+<p id="orderPrice">Estimated total: GH₵ 0.00</p>
+
+<div class="notice-box">
+Order submission will be enabled after secure wallet processing and the manual supplier management system are connected. No money will be deducted here.
+</div>
+
+<button class="primary" disabled>Place Order — Coming Soon</button>
+</div>
+</section>
+
+<!-- DEPOSIT -->
 <section id="deposit" class="page">
 <h2>Add Funds</h2>
 <p class="muted">Fund your JickBoost wallet securely.</p>
 <div class="card">
 <label>Amount (GH₵)</label>
-<input type="number" id="depositAmount" min="1" placeholder="Enter amount">
+<input type="number" id="depositAmount" min="10" placeholder="Enter amount">
 <button class="primary" onclick="deposit()">Continue to Payment</button>
+<p class="muted">Minimum deposit: GH₵10.</p>
 </div>
 </section>
 
+<!-- WITHDRAW -->
 <section id="withdraw" class="page">
 <h2>Withdraw Funds</h2>
 <p class="muted">Withdraw only your eligible deposited funds. All withdrawals require admin approval.</p>
@@ -117,13 +204,16 @@ main{margin-left:0}
 <label>Mobile Money Number</label>
 <input id="withdrawPhone" placeholder="0240000000">
 <label>Network</label>
-<select id="withdrawNetwork" style="width:100%;padding:13px;border:1px solid #ddd;border-radius:8px">
-<option>MTN</option><option>Telecel</option><option>AT Money</option>
+<select id="withdrawNetwork">
+<option>MTN</option>
+<option>Telecel</option>
+<option>AT Money</option>
 </select>
 <button class="primary" onclick="requestWithdrawal()">Submit Withdrawal Request</button>
 </div>
 </section>
 
+<!-- REFERRAL -->
 <section id="referral" class="page">
 <h2>Referral Rewards</h2>
 <div class="card">
@@ -136,6 +226,7 @@ main{margin-left:0}
 </div>
 </section>
 
+<!-- TRANSFER -->
 <section id="transfer" class="page">
 <h2>Transfer Referral Rewards</h2>
 <div class="card">
@@ -148,16 +239,19 @@ main{margin-left:0}
 </div>
 </section>
 
+<!-- ORDERS -->
 <section id="orders" class="page">
 <h2>My Orders</h2>
 <div class="card" id="ordersList">No orders yet.</div>
 </section>
 
+<!-- HISTORY -->
 <section id="history" class="page">
 <h2>Transaction History</h2>
 <div class="card" id="historyList">No transactions yet.</div>
 </section>
 
+<!-- PROFILE -->
 <section id="profile" class="page">
 <h2>My Account</h2>
 <div class="card">
@@ -180,16 +274,30 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let user=null;
 let wallet=null;
 let feeRates=[];
+let allServices=[];
+let selectedService=null;
+let selectedCategory="";
 
-function money(n){return "GH₵ "+Number(n||0).toFixed(2)}
-function notify(t){document.getElementById("notice").textContent=t}
+function money(n){
+return "GH₵ "+Number(n||0).toFixed(2);
+}
 
-function showPage(id){
+function notify(t){
+document.getElementById("notice").textContent=t;
+}
+
+function showPage(id,link){
 document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
 document.getElementById(id).classList.add("active");
+
 document.querySelectorAll("aside a").forEach(a=>a.classList.remove("active"));
-event?.currentTarget?.classList?.add("active");
+if(link)link.classList.add("active");
+
 document.getElementById("sidebar").classList.remove("open");
+notify("");
+
+if(id==="services")loadServices();
+if(id==="orders")loadOrders();
 }
 
 function toggleMenu(){
@@ -198,22 +306,34 @@ document.getElementById("sidebar").classList.toggle("open");
 
 async function init(){
 const {data,error}=await db.auth.getUser();
+
 if(error||!data.user){
 location.href="/login.html";
 return;
 }
+
 user=data.user;
 document.getElementById("profileEmail").value=user.email||"";
 document.getElementById("profileName").value=user.user_metadata?.full_name||"";
+
 await loadWallet();
 await loadHistory();
 await loadOrders();
 }
 
 async function loadWallet(){
-const {data,error}=await db.from("wallets").select("*").eq("user_id",user.id).maybeSingle();
-if(error){notify("Wallet could not load: "+error.message);return}
+const {data,error}=await db.from("wallets")
+.select("*")
+.eq("user_id",user.id)
+.maybeSingle();
+
+if(error){
+notify("Wallet could not load: "+error.message);
+return;
+}
+
 wallet=data||{};
+
 document.getElementById("balance").textContent=money(wallet.balance);
 document.getElementById("rewards").textContent=money(wallet.referral_balance);
 document.getElementById("refBalance").textContent=money(wallet.referral_balance);
@@ -221,124 +341,273 @@ document.getElementById("withdrawable").textContent=money(wallet.withdrawable_ba
 document.getElementById("refCode").textContent=wallet.referral_code||"Not generated";
 }
 
+async function loadServices(){
+const list=document.getElementById("servicesList");
+
+if(allServices.length){
+if(selectedCategory)renderServices(selectedCategory);
+return;
+}
+
+list.innerHTML='<div class="empty">Loading services...</div>';
+
+const {data,error}=await db.from("jickboost_services")
+.select("*")
+.eq("active",true)
+.order("category")
+.order("name");
+
+if(error){
+list.innerHTML='<div class="empty">Services are not available yet. Please try again later.</div>';
+notify("Could not load services: "+error.message);
+return;
+}
+
+allServices=data||[];
+
+if(selectedCategory){
+renderServices(selectedCategory);
+}else{
+list.innerHTML='<div class="empty">Select a category above to see available services.</div>';
+}
+}
+
+function selectCategory(category,element){
+selectedCategory=category;
+
+document.querySelectorAll(".category-card").forEach(card=>{
+card.classList.remove("selected");
+});
+
+if(element)element.classList.add("selected");
+
+document.getElementById("servicesHeading").textContent=category+" Services";
+document.getElementById("servicesDescription").textContent="Browse available "+category+" services.";
+
+if(allServices.length){
+renderServices(category);
+}else{
+loadServices();
+}
+}
+
+function renderServices(category){
+const list=document.getElementById("servicesList");
+
+const services=allServices.filter(service=>{
+const cat=String(service.category||"").toLowerCase();
+if(category==="Other Services"){
+return !["tiktok","youtube","instagram","facebook","telegram"].includes(cat);
+}
+return cat===category.toLowerCase();
+});
+
+if(!services.length){
+list.innerHTML='<div class="empty">No services have been added to this category yet.</div>';
+return;
+}
+
+list.innerHTML=services.map(service=>`
+<div class="service-card">
+<span class="tag">${escapeHTML(service.category)}</span>
+<h4>${escapeHTML(service.name)}</h4>
+<p class="muted">${escapeHTML(service.description||"JickBoost service")}</p>
+<div class="service-price">${money(service.price_per_1000)} per 1,000</div>
+<p class="muted">Minimum: ${Number(service.min_quantity)} · Maximum: ${Number(service.max_quantity)}</p>
+<button class="primary" onclick="chooseService(${Number(service.id)})">View Service</button>
+</div>
+`).join("");
+}
+
+function escapeHTML(value){
+return String(value??"").replace(/[&<>"']/g,char=>({
+"&":"&amp;",
+"<":"&lt;",
+">":"&gt;",
+'"':"&quot;",
+"'":"&#039;"
+})[char]);
+}
+
+function chooseService(id){
+selectedService=allServices.find(service=>Number(service.id)===Number(id));
+
+if(!selectedService)return;
+
+document.getElementById("orderFormCard").style.display="block";
+document.getElementById("selectedServiceName").textContent=
+selectedService.name+" — "+money(selectedService.price_per_1000)+" per 1,000";
+
+document.getElementById("orderQuantity").value="";
+document.getElementById("targetLink").value="";
+document.getElementById("orderPrice").textContent="Estimated total: GH₵ 0.00";
+
+document.getElementById("orderFormCard").scrollIntoView({behavior:"smooth"});
+}
+
+function calculateOrderPrice(){
+if(!selectedService)return;
+
+const quantity=Number(document.getElementById("orderQuantity").value);
+
+if(!Number.isFinite(quantity)||quantity<=0){
+document.getElementById("orderPrice").textContent="Estimated total: GH₵ 0.00";
+return;
+}
+
+const total=quantity*Number(selectedService.price_per_1000)/1000;
+
+document.getElementById("orderPrice").textContent=
+"Estimated total: "+money(total);
+}
+
 async function loadHistory(){
-const {data,error}=await db.from("wallet_transactions").select("*").eq("user_id",user.id).order("created_at",{ascending:false}).limit(30);
+const {data,error}=await db.from("wallet_transactions")
+.select("*")
+.eq("user_id",user.id)
+.order("created_at",{ascending:false})
+.limit(30);
+
 if(error)return;
-document.getElementById("historyList").innerHTML=data.length?data.map(t=>`<div class="item">${t.description||t.type} — ${money(t.amount)} <br><small>${t.status||""}</small></div>`).join(""):"No transactions yet.";
+
+document.getElementById("historyList").innerHTML=data.length?
+data.map(t=>`
+<div class="item">
+${escapeHTML(t.description||t.type)} — ${money(t.amount)}
+<br><small>${escapeHTML(t.status||"")}</small>
+</div>`).join("")
+:"No transactions yet.";
 }
 
 async function loadOrders(){
-const {data,error}=await db.from("orders").select("*").eq("user_id",user.id).order("created_at",{ascending:false}).limit(30);
+const {data,error}=await db.from("orders")
+.select("*")
+.eq("user_id",user.id)
+.order("created_at",{ascending:false})
+.limit(30);
+
 if(error)return;
+
 document.getElementById("ordersCount").textContent=data.length;
-document.getElementById("ordersList").innerHTML=data.length?data.map(o=>`<div class="item">Order ${o.id} — ${o.status||"Pending"}</div>`).join(""):"No orders yet.";
+
+document.getElementById("ordersList").innerHTML=data.length?
+data.map(o=>`
+<div class="item">
+Order ${escapeHTML(o.id)} — ${escapeHTML(o.status||"Pending")}
+</div>`).join("")
+:"No orders yet.";
 }
 
 async function deposit(){
-  const amount = Number(
-    document.getElementById("depositAmount").value
-  );
+const amount=Number(document.getElementById("depositAmount").value);
 
-  if (!Number.isFinite(amount) || amount < 1) {
-    notify("Enter a valid amount of at least GH₵1.");
-    return;
-  }
+if(!Number.isFinite(amount)||amount<10){
+notify("Enter a valid amount of at least GH₵10.");
+return;
+}
 
-  notify("Connecting to secure payment checkout...");
+notify("Connecting to secure payment checkout...");
 
-  try {
-    const { data: sessionData, error: sessionError } =
-      await db.auth.getSession();
+try{
+const {data:sessionData,error:sessionError}=await db.auth.getSession();
 
-    if (sessionError || !sessionData.session) {
-      notify("Your session has expired. Please log in again.");
-      return;
-    }
+if(sessionError||!sessionData.session){
+notify("Your session has expired. Please log in again.");
+return;
+}
 
-    const response = await fetch("/api/deposits/create", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer " + sessionData.session.access_token
-      },
-      body: JSON.stringify({ amount })
-    });
+const response=await fetch("/api/deposits/create",{
+method:"POST",
+headers:{
+"Content-Type":"application/json",
+"Authorization":"Bearer "+sessionData.session.access_token
+},
+body:JSON.stringify({amount})
+});
 
-    const result = await response.json();
+const result=await response.json();
 
-    if (!response.ok || !result.success || !result.checkout_url) {
-      notify(result.message || "Unable to start payment.");
-      return;
-    }
+if(!response.ok||!result.success||!result.checkout_url){
+notify(result.message||"Unable to start payment.");
+return;
+}
 
-    notify("Opening secure Bachs checkout...");
+notify("Opening secure Bachs checkout...");
+window.location.href=result.checkout_url;
 
-    window.location.href = result.checkout_url;
-
-  } catch (error) {
-    console.error(error);
-    notify("Connection error. Please try again.");
-  }
+}catch(error){
+console.error(error);
+notify("Connection error. Please try again.");
+}
 }
 
 async function requestWithdrawal(){
 const amount=Number(document.getElementById("withdrawAmount").value);
 const phone=document.getElementById("withdrawPhone").value.trim();
-const network=document.getElementById("withdrawNetwork").value;
-if(!Number.isFinite(amount)||amount<=0||!phone){notify("Enter a valid amount and mobile money number.");return}
-if(amount>Number(wallet?.withdrawable_balance||0)){notify("Insufficient withdrawable deposited funds.");return}
+
+if(!Number.isFinite(amount)||amount<=0||!phone){
+notify("Enter a valid amount and mobile money number.");
+return;
+}
+
+if(amount>Number(wallet?.withdrawable_balance||0)){
+notify("Insufficient withdrawable deposited funds.");
+return;
+}
+
 notify("Withdrawal request backend must be configured before submitting.");
 }
 
 async function copyReferral(){
 const code=document.getElementById("refCode").textContent;
-if(code==="Not generated"||code==="Loading..."){notify("Referral code unavailable.");return}
-await navigator.clipboard.writeText(code);
-notify("Referral code copied.");
+
+if(code==="Not generated"||code==="Loading..."){
+notify("Referral code unavailable.");
+return;
 }
 
+try{
+await navigator.clipboard.writeText(code);
+notify("Referral code copied.");
+}catch(error){
+notify("Could not copy the code. Please copy it manually.");
+}
+}
 
-async function transferRewards() {
-  const email = document.getElementById("recipientEmail").value.trim();
-  const amount = Number(document.getElementById("transferAmount").value);
+async function transferRewards(){
+const email=document.getElementById("recipientEmail").value.trim();
+const amount=Number(document.getElementById("transferAmount").value);
 
-  if (!email || !Number.isFinite(amount) || amount <= 0) {
-    notify("Enter a valid recipient email and amount.");
-    return;
-  }
+if(!email||!Number.isFinite(amount)||amount<=0){
+notify("Enter a valid recipient email and amount.");
+return;
+}
 
-  notify("Processing transfer...");
+notify("Processing transfer...");
 
-  const { data, error } = await db.rpc(
-    "transfer_referral_rewards",
-    {
-      p_recipient_email: email,
-      p_amount: amount
-    }
-  );
+const {data,error}=await db.rpc("transfer_referral_rewards",{
+p_recipient_email:email,
+p_amount:amount
+});
 
-  if (error) {
-    notify(error.message);
-    return;
-  }
+if(error){
+notify(error.message);
+return;
+}
 
-  if (!data || !data.success) {
-    notify("Transfer could not be completed.");
-    return;
-  }
+if(!data||!data.success){
+notify("Transfer could not be completed.");
+return;
+}
 
-  notify(
-    "Transfer successful! Fee: " +
-    money(data.fee) +
-    ". Recipient received: " +
-    money(data.amount)
-  );
+notify("Transfer successful! Fee: "+money(data.fee)+
+". Recipient received: "+money(data.amount));
 
-  document.getElementById("recipientEmail").value = "";
-  document.getElementById("transferAmount").value = "";
+document.getElementById("recipientEmail").value="";
+document.getElementById("transferAmount").value="";
 
-  await loadWallet();
-  await loadHistory();
+await loadWallet();
+await loadHistory();
 }
 
 async function logout(){
