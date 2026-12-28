@@ -256,11 +256,48 @@ await navigator.clipboard.writeText(code);
 notify("Referral code copied.");
 }
 
-async function transferRewards(){
-const email=document.getElementById("recipientEmail").value.trim();
-const amount=Number(document.getElementById("transferAmount").value);
-if(!email||!Number.isFinite(amount)||amount<=0){notify("Enter recipient email and a valid amount.");return}
-notify("Secure transfer and automatic fee calculation backend must be configured first.");
+
+async function transferRewards() {
+  const email = document.getElementById("recipientEmail").value.trim();
+  const amount = Number(document.getElementById("transferAmount").value);
+
+  if (!email || !Number.isFinite(amount) || amount <= 0) {
+    notify("Enter a valid recipient email and amount.");
+    return;
+  }
+
+  notify("Processing transfer...");
+
+  const { data, error } = await db.rpc(
+    "transfer_referral_rewards",
+    {
+      p_recipient_email: email,
+      p_amount: amount
+    }
+  );
+
+  if (error) {
+    notify(error.message);
+    return;
+  }
+
+  if (!data || !data.success) {
+    notify("Transfer could not be completed.");
+    return;
+  }
+
+  notify(
+    "Transfer successful! Fee: " +
+    money(data.fee) +
+    ". Recipient received: " +
+    money(data.amount)
+  );
+
+  document.getElementById("recipientEmail").value = "";
+  document.getElementById("transferAmount").value = "";
+
+  await loadWallet();
+  await loadHistory();
 }
 
 async function logout(){
