@@ -71,6 +71,13 @@ function verifyBachsSignature(rawBody, headers, secret) {
   });
 }
 
+app.get("/api/webhooks/bachs", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "JickBoost Bachs webhook endpoint is reachable"
+  });
+});
+
 // Bachs webhook route must come before express.json().
 app.post(
   "/api/webhooks/bachs",
