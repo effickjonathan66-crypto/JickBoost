@@ -84,6 +84,39 @@
       cursor: not-allowed;
     }
 
+    .google-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 0;
+      background: white;
+      color: #222;
+      border: 1px solid #ddd;
+    }
+
+    .google-button img {
+      width: 20px;
+      height: 20px;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 22px 0;
+      color: #aab3c7;
+      font-size: 13px;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: #39445e;
+    }
+
     #message {
       margin-top: 18px;
       text-align: center;
@@ -98,16 +131,28 @@
       font-size: 14px;
     }
 
-    a { color: #b49aff; text-decoration: none; }
+    a {
+      color: #b49aff;
+      text-decoration: none;
+    }
   </style>
 </head>
 
 <body>
   <main class="container">
+
     <div class="logo">Jick<span>Boost</span></div>
     <p class="subtitle">Create your account and get started.</p>
 
+    <button type="button" class="google-button" id="googleButton">
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">
+      Continue with Google
+    </button>
+
+    <div class="divider">OR REGISTER WITH EMAIL</div>
+
     <form id="registerForm">
+
       <label for="fullName">Full name</label>
       <input
         type="text"
@@ -149,6 +194,7 @@
       <button type="submit" id="registerButton">
         Create Account
       </button>
+
     </form>
 
     <div id="message" role="status"></div>
@@ -157,6 +203,7 @@
       Already have an account?
       <a href="login.html">Login</a>
     </div>
+
   </main>
 
   <script>
@@ -170,8 +217,33 @@
 
     const form = document.getElementById("registerForm");
     const button = document.getElementById("registerButton");
+    const googleButton = document.getElementById("googleButton");
     const message = document.getElementById("message");
 
+    // Google registration and login
+    googleButton.addEventListener("click", async () => {
+      googleButton.disabled = true;
+      googleButton.textContent = "Connecting to Google...";
+
+      try {
+        const { error } = await supabaseClient.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: window.location.origin + "/dashboard.html"
+          }
+        });
+
+        if (error) throw error;
+
+      } catch (error) {
+        message.style.color = "#ff8585";
+        message.textContent = error.message;
+        googleButton.disabled = false;
+        googleButton.textContent = "Continue with Google";
+      }
+    });
+
+    // Email registration
     form.addEventListener("submit", async function(event) {
       event.preventDefault();
 
@@ -198,12 +270,10 @@
 
       try {
         const { data, error } = await supabaseClient.auth.signUp({
-          email: email,
-          password: password,
+          email,
+          password,
           options: {
-            data: {
-              full_name: fullName
-            },
+            data: { full_name: fullName },
             emailRedirectTo: window.location.origin + "/login.html"
           }
         });
@@ -214,8 +284,9 @@
 
         if (data.session) {
           message.textContent = "Account created successfully! Redirecting...";
+
           setTimeout(() => {
-            window.location.href = "login.html";
+            window.location.href = "dashboard.html";
           }, 1500);
         } else {
           message.textContent =
@@ -224,12 +295,13 @@
         }
 
       } catch (error) {
-        message.textContent = error.message || "Registration failed. Please try again.";
+        message.textContent = error.message || "Registration failed.";
       } finally {
         button.disabled = false;
         button.textContent = "Create Account";
       }
     });
   </script>
+
 </body>
 </html>
