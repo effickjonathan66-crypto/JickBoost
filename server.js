@@ -150,8 +150,9 @@ app.post(
         });
       }
 
-      // Only successful collections can credit wallets.
-      if (event.type !== "collection.succeeded") {
+      
+      // Only fully paid checkout sessions can credit wallets.
+      if (event.type !== "checkout.completed") {
         return res.status(200).json({
           success: true,
           received: true,
@@ -161,33 +162,39 @@ app.post(
 
       const payment = event.data;
 
-      if (payment.status !== "SUCCEEDED") {
+      if (
+        payment.status !== "completed" ||
+        payment.payment_status !== "paid" ||
+        payment.mode !== "payment"
+      ) {
         return res.status(200).json({
           success: true,
           received: true,
-          message: "Payment is not successful"
+          message: "Checkout is not fully paid"
         });
       }
 
       const checkoutId = payment.checkout_id;
       const amount = Number(payment.amount);
       const currency = payment.currency;
+      const paymentId = payment.charge?.id || null;
+      const metadata = payment.metadata || {};
 
       if (
         !checkoutId ||
         !Number.isFinite(amount) ||
         amount <= 0 ||
-        currency !== "GHS"
+        currency !== "GHS" ||
+        !paymentId
       ) {
         return res.status(400).json({
           success: false,
-          message: "Invalid payment details"
+          message: "Invalid checkout payment details"
         });
       }
 
       const supabase = getSupabase();
 
-      // Find the pending deposit using the checkout ID.
       const { data: deposit, error: lookupError } = await supabase
         .from("wallet_deposits")
         .select("*")
@@ -196,7 +203,6 @@ app.post(
 
       if (lookupError) {
         console.error("Deposit lookup failed:", lookupError.message);
-
         return res.status(500).json({
           success: false,
           message: "Could not verify deposit"
@@ -204,29 +210,39 @@ app.post(
       }
 
       if (!deposit) {
-        console.error("No matching deposit for checkout:", checkoutId);
-
+        console.error("No matching deposit:", checkoutId);
         return res.status(500).json({
           success: false,
           message: "Pending deposit not found"
         });
       }
 
-      // Never credit a payment that does not match the saved deposit.
       if (
-        Number(deposit.amount) !== amount ||
-        deposit.currency !== currency
+        metadata.deposit_reference !== deposit.reference ||
+        metadata.user_id !== deposit.user_id
       ) {
-        console.error("Deposit amount or currency mismatch");
-
+        console.error("Deposit metadata mismatch");
         return res.status(200).json({
           success: true,
           received: true,
-          message: "Payment did not match the pending deposit"
+          message: "Checkout metadata did not match"
         });
       }
 
-      // Database function handles duplicate events and wallet credit.
+      // Use checkout amount, not the fee-inclusive charge amount.
+      if (
+        Math.round(Number(deposit.amount) * 100) !==
+          Math.round(amount * 100) ||
+        deposit.currency !== currency
+      ) {
+        console.error("Checkout amount or currency mismatch");
+        return res.status(200).json({
+          success: true,
+          received: true,
+          message: "Checkout did not match the pending deposit"
+        });
+      }
+
       const { data, error } = await supabase.rpc(
         "process_bachs_deposit",
         {
@@ -235,7 +251,7 @@ app.post(
           p_payload: event,
           p_reference: deposit.reference,
           p_checkout_id: checkoutId,
-          p_payment_id: payment.charge_id || null,
+          p_payment_id: paymentId,
           p_amount: amount,
           p_currency: currency
         }
@@ -243,7 +259,6 @@ app.post(
 
       if (error) {
         console.error("Deposit processing failed:", error.message);
-
         return res.status(500).json({
           success: false,
           message: "Deposit processing failed"
