@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101827">
+  <title>Login | JickBoost</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 25px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: Arial, sans-serif;
+      color: white;
+      background: #0b1020;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 430px;
+      padding: 32px 25px;
+      border: 1px solid #29334d;
+      border-radius: 18px;
+      background: #151d32;
+    }
+
+    .logo {
+      text-align: center;
+      font-size: 29px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    .logo span { color: #a78bfa; }
+
+    .subtitle {
+      text-align: center;
+      color: #aab3c7;
+      margin-bottom: 28px;
+    }
+
+    label {
+      display: block;
+      margin: 17px 0 8px;
+      font-size: 14px;
+    }
+
+    input {
+      width: 100%;
+      padding: 14px;
+      border-radius: 9px;
+      border: 1px solid #39445e;
+      background: #0d1427;
+      color: white;
+      outline: none;
+      font-size: 15px;
+    }
+
+    input:focus { border-color: #9b7bff; }
+
+    button {
+      width: 100%;
+      padding: 15px;
+      margin-top: 24px;
+      border: none;
+      border-radius: 9px;
+      background: #8057f5;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+
+    #message {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .links {
+      text-align: center;
+      margin-top: 22px;
+      color: #aab3c7;
+      font-size: 14px;
+      line-height: 2;
+    }
+
+    a { color: #b49aff; text-decoration: none; }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <div class="logo">Jick<span>Boost</span></div>
+    <p class="subtitle">Welcome back! Login to your account.</p>
+
+    <form id="loginForm">
+      <label for="email">Email address</label>
+      <input
+        type="email"
+        id="email"
+        placeholder="Enter your email"
+        autocomplete="email"
+        required
+      >
+
+      <label for="password">Password</label>
+      <input
+        type="password"
+        id="password"
+        placeholder="Enter your password"
+        autocomplete="current-password"
+        required
+      >
+
+      <button type="submit" id="loginButton">Login</button>
+    </form>
+
+    <div id="message" role="status"></div>
+
+    <div class="links">
+      Don't have an account?
+      <a href="register.html">Create Account</a>
+      <br>
+      <a href="index.html">Back to Home</a>
+    </div>
+  </main>
+
+  <script>
+    const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+    const SUPABASE_PUBLISHABLE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+
+    const supabaseClient = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_PUBLISHABLE_KEY
+    );
+
+    const form = document.getElementById("loginForm");
+    const button = document.getElementById("loginButton");
+    const message = document.getElementById("message");
+
+    form.addEventListener("submit", async function(event) {
+      event.preventDefault();
+
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      button.disabled = true;
+      button.textContent = "Logging in...";
+      message.textContent = "";
+      message.style.color = "#ff8585";
+
+      try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+          email,
+          password
+        });
+
+        if (error) throw error;
+
+        message.style.color = "#65e6a3";
+        message.textContent = "Login successful!";
+
+        setTimeout(() => {
+          window.location.href = "dashboard.html";
+        }, 1000);
+
+      } catch (error) {
+        message.textContent = error.message || "Login failed. Please try again.";
+      } finally {
+        button.disabled = false;
+        button.textContent = "Login";
+      }
+    });
+  </script>
+</body>
+</html>
