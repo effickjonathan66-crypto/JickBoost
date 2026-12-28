@@ -19,7 +19,24 @@ app.use(cors({
   origin: process.env.FRONTEND_URL || true
 }));
 
-// Verify Bachs signature using the original request body.
+// Supabase server connection.
+function getSupabase() {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!url || !key) {
+    throw new Error("Supabase server configuration is missing");
+  }
+
+  return createClient(url, key, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false
+    }
+  });
+}
+
+// Verify Bachs webhook signature.
 function verifyBachsSignature(rawBody, headers, secret) {
   const v2 = headers["x-bachs-signature-v2"];
   const oldSignature = headers["x-bachs-signature"];
@@ -30,7 +47,9 @@ function verifyBachsSignature(rawBody, headers, secret) {
 
   if (v2) {
     const parts = v2.split(",");
-    const timestampPart = parts.find(p => p.trim().startsWith("t="));
+    const timestampPart = parts.find(
+      p => p.trim().startsWith("t=")
+    );
 
     if (!timestampPart) return false;
 
@@ -40,9 +59,11 @@ function verifyBachsSignature(rawBody, headers, secret) {
       .map(p => p.trim())
       .filter(p => p.startsWith("v1="))
       .map(p => p.slice(3));
+
   } else if (oldSignature && timestampHeader) {
     timestamp = timestampHeader;
     signatures = [oldSignature];
+
   } else {
     return false;
   }
@@ -67,10 +88,14 @@ function verifyBachsSignature(rawBody, headers, secret) {
     const expectedBuffer = Buffer.from(expected, "hex");
     const receivedBuffer = Buffer.from(signature, "hex");
 
-    return crypto.timingSafeEqual(expectedBuffer, receivedBuffer);
+    return crypto.timingSafeEqual(
+      expectedBuffer,
+      receivedBuffer
+    );
   });
 }
 
+// Webhook health check.
 app.get("/api/webhooks/bachs", (req, res) => {
   res.status(200).json({
     success: true,
@@ -78,16 +103,18 @@ app.get("/api/webhooks/bachs", (req, res) => {
   });
 });
 
-// Bachs webhook route must come before express.json().
+// Bachs webhook must be registered before express.json().
 app.post(
   "/api/webhooks/bachs",
-  express.raw({ type: "application/json", limit: "1mb" }),
+  express.raw({
+    type: "application/json",
+    limit: "1mb"
+  }),
   async (req, res) => {
     try {
       const secret = process.env.BACHS_WEBHOOK_SECRET;
 
       if (!secret) {
-        console.error("BACHS_WEBHOOK_SECRET is missing");
         return res.status(500).json({
           success: false,
           message: "Webhook is not configured"
@@ -101,13 +128,13 @@ app.post(
         });
       }
 
-      const validSignature = verifyBachsSignature(
+      const valid = verifyBachsSignature(
         req.body,
         req.headers,
         secret
       );
 
-      if (!validSignature) {
+      if (!valid) {
         return res.status(400).json({
           success: false,
           message: "Invalid webhook signature"
@@ -123,7 +150,7 @@ app.post(
         });
       }
 
-      // Checkout completion alone is not proof of a successful payment.
+      // Only successful collections can credit wallets.
       if (event.type !== "collection.succeeded") {
         return res.status(200).json({
           success: true,
@@ -134,72 +161,83 @@ app.post(
 
       const payment = event.data;
 
-      // Only credit fully successful payments.
       if (payment.status !== "SUCCEEDED") {
         return res.status(200).json({
           success: true,
           received: true,
-          message: "Payment is not fully successful"
+          message: "Payment is not successful"
         });
       }
 
+      const checkoutId = payment.checkout_id;
+      const amount = Number(payment.amount);
+      const currency = payment.currency;
+
       if (
-        !payment.reference ||
-        !payment.checkout_id ||
-        !payment.amount ||
-        payment.currency !== "GHS"
+        !checkoutId ||
+        !Number.isFinite(amount) ||
+        amount <= 0 ||
+        currency !== "GHS"
       ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid payment details"
+        });
+      }
+
+      const supabase = getSupabase();
+
+      // Find the pending deposit using the checkout ID.
+      const { data: deposit, error: lookupError } = await supabase
+        .from("wallet_deposits")
+        .select("*")
+        .eq("checkout_id", checkoutId)
+        .maybeSingle();
+
+      if (lookupError) {
+        console.error("Deposit lookup failed:", lookupError.message);
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not verify deposit"
+        });
+      }
+
+      if (!deposit) {
+        console.error("No matching deposit for checkout:", checkoutId);
+
+        return res.status(500).json({
+          success: false,
+          message: "Pending deposit not found"
+        });
+      }
+
+      // Never credit a payment that does not match the saved deposit.
+      if (
+        Number(deposit.amount) !== amount ||
+        deposit.currency !== currency
+      ) {
+        console.error("Deposit amount or currency mismatch");
+
         return res.status(200).json({
           success: true,
           received: true,
-          message: "Payment does not match the required deposit details"
+          message: "Payment did not match the pending deposit"
         });
       }
 
-      const amount = Number(payment.amount);
-
-      if (!Number.isFinite(amount) || amount <= 0) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid payment amount"
-        });
-      }
-
-      const supabaseUrl = process.env.SUPABASE_URL;
-      const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-      if (!supabaseUrl || !serviceRoleKey) {
-        console.error("Supabase server environment variables are missing");
-        return res.status(500).json({
-          success: false,
-          message: "Wallet service is not configured"
-        });
-      }
-
-      const supabase = createClient(
-        supabaseUrl,
-        serviceRoleKey,
-        {
-          auth: {
-            autoRefreshToken: false,
-            persistSession: false
-          }
-        }
-      );
-
-      // The database function checks the deposit reference and amount,
-      // prevents duplicate credits, and updates the wallet balances.
+      // Database function handles duplicate events and wallet credit.
       const { data, error } = await supabase.rpc(
         "process_bachs_deposit",
         {
           p_event_id: event.id,
           p_event_type: event.type,
           p_payload: event,
-          p_reference: payment.reference,
-          p_checkout_id: payment.checkout_id,
+          p_reference: deposit.reference,
+          p_checkout_id: checkoutId,
           p_payment_id: payment.charge_id || null,
           p_amount: amount,
-          p_currency: payment.currency
+          p_currency: currency
         }
       );
 
@@ -233,6 +271,189 @@ app.post(
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 
+// Create a Bachs checkout for an authenticated customer.
+app.post("/api/deposits/create", async (req, res) => {
+  try {
+    const authorization = req.headers.authorization || "";
+    const token = authorization.startsWith("Bearer ")
+      ? authorization.slice(7)
+      : "";
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: "Please log in to continue"
+      });
+    }
+
+    const apiKey = process.env.BACHS_API_KEY;
+
+    if (!apiKey) {
+      return res.status(500).json({
+        success: false,
+        message: "Payment service is not configured"
+      });
+    }
+
+    if (!apiKey.startsWith("sk_live_")) {
+      return res.status(500).json({
+        success: false,
+        message: "Live payment key is required"
+      });
+    }
+
+    const amount = Number(req.body.amount);
+
+    if (
+      !Number.isFinite(amount) ||
+      amount < 1 ||
+      Math.round(amount * 100) !== amount * 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid amount of at least GH₵1.00 with no more than two decimal places"
+      });
+    }
+
+    const supabase = getSupabase();
+
+    // Verify the customer's Supabase access token.
+    const { data: authData, error: authError } =
+      await supabase.auth.getUser(token);
+
+    if (authError || !authData.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Your session is invalid. Please log in again."
+      });
+    }
+
+    const user = authData.user;
+
+    if (!user.email) {
+      return res.status(400).json({
+        success: false,
+        message: "A verified email address is required"
+      });
+    }
+
+    // Generate the deposit reference on the server.
+    const reference = "JBDEP_" + crypto.randomUUID();
+
+    // Save the pending deposit before creating checkout.
+    const { error: insertError } = await supabase
+      .from("wallet_deposits")
+      .insert({
+        user_id: user.id,
+        reference,
+        amount: amount.toFixed(2),
+        currency: "GHS",
+        status: "pending"
+      });
+
+    if (insertError) {
+      console.error("Deposit creation failed:", insertError.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not create deposit record"
+      });
+    }
+
+    const siteUrl = (
+      process.env.FRONTEND_URL ||
+      "https://jickboost.onrender.com"
+    ).replace(/\/$/, "");
+
+    const checkoutResponse = await fetch(
+      "https://api.bachs.io/v1/checkout-sessions",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          pricing: {
+            currency: "GHS",
+            amount: amount.toFixed(2)
+          },
+          customer: {
+            email: user.email
+          },
+          success_url: `${siteUrl}/dashboard.html?deposit=success`,
+          cancel_url: `${siteUrl}/dashboard.html?deposit=cancelled`,
+          metadata: {
+            deposit_reference: reference,
+            user_id: user.id
+          }
+        })
+      }
+    );
+
+    const checkoutData = await checkoutResponse.json();
+
+    if (!checkoutResponse.ok) {
+      console.error("Bachs checkout error:", checkoutData);
+
+      await supabase
+        .from("wallet_deposits")
+        .update({ status: "failed" })
+        .eq("reference", reference);
+
+      return res.status(502).json({
+        success: false,
+        message: "Bachs could not create the checkout session"
+      });
+    }
+
+    const checkout = checkoutData.data || checkoutData;
+
+    if (!checkout.checkout_id || !checkout.checkout_url) {
+      console.error("Unexpected Bachs checkout response");
+
+      return res.status(502).json({
+        success: false,
+        message: "Bachs returned an incomplete checkout session"
+      });
+    }
+
+    // Save the checkout ID for webhook verification.
+    const { error: updateError } = await supabase
+      .from("wallet_deposits")
+      .update({
+        checkout_id: checkout.checkout_id
+      })
+      .eq("reference", reference)
+      .eq("user_id", user.id);
+
+    if (updateError) {
+      console.error("Could not save checkout ID:", updateError.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not save checkout details. Please contact support."
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      checkout_url: checkout.checkout_url,
+      checkout_id: checkout.checkout_id,
+      reference
+    });
+
+  } catch (error) {
+    console.error("Deposit checkout error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to start payment"
+    });
+  }
+});
+
+// Static website files.
 app.use(express.static(path.join(__dirname, "public")));
 
 // Health check.
