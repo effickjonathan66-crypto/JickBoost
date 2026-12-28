@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101827">
+  <title>Dashboard | JickBoost</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0b1020;
+      color: #fff;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 6%;
+      background: #151d32;
+      border-bottom: 1px solid #29334d;
+    }
+
+    .logo { font-size: 24px; font-weight: bold; }
+    .logo span { color: #a78bfa; }
+
+    button, .action {
+      border: 0;
+      border-radius: 9px;
+      padding: 11px 16px;
+      background: #8057f5;
+      color: white;
+      font-weight: bold;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .logout { background: #29334d; }
+
+    main {
+      max-width: 1100px;
+      margin: auto;
+      padding: 30px 18px;
+    }
+
+    .welcome { margin-bottom: 25px; }
+    .welcome p { color: #aab3c7; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      padding: 23px;
+      border: 1px solid #29334d;
+      border-radius: 15px;
+      background: #151d32;
+    }
+
+    .card h3 { margin-top: 0; }
+    .muted { color: #aab3c7; font-size: 14px; }
+    .balance { font-size: 28px; font-weight: bold; color: #a78bfa; }
+
+    .section-title { margin: 32px 0 18px; }
+
+    .message {
+      margin-top: 18px;
+      color: #aab3c7;
+      font-size: 14px;
+    }
+
+    .profile-value {
+      overflow-wrap: anywhere;
+      color: #c9d2e5;
+    }
+
+    footer {
+      padding: 25px;
+      text-align: center;
+      color: #77839d;
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">Jick<span>Boost</span></div>
+  <button class="logout" id="logoutButton">Logout</button>
+</header>
+
+<main>
+
+  <section class="welcome">
+    <h1>Welcome, <span id="customerName">Customer</span>!</h1>
+    <p>Manage your JickBoost account and social media services.</p>
+  </section>
+
+  <section class="grid">
+
+    <div class="card">
+      <h3>Wallet Balance</h3>
+      <div class="balance" id="walletBalance">GH₵0.00</div>
+      <p class="muted">Your available account balance</p>
+    </div>
+
+    <div class="card">
+      <h3>Account Type</h3>
+      <div class="balance" style="font-size:23px" id="accountType">Customer</div>
+      <p class="muted">Your JickBoost account category</p>
+    </div>
+
+    <div class="card">
+      <h3>My Orders</h3>
+      <p class="muted">View and track your service orders.</p>
+      <a class="action" href="orders.html">View Orders</a>
+    </div>
+
+  </section>
+
+  <h2 class="section-title">Social Media Services</h2>
+
+  <section class="grid">
+
+    <div class="card">
+      <h3>TikTok</h3>
+      <p class="muted">Explore TikTok marketing services.</p>
+      <a class="action" href="services.html?platform=tiktok">Explore</a>
+    </div>
+
+    <div class="card">
+      <h3>Instagram</h3>
+      <p class="muted">Explore Instagram marketing services.</p>
+      <a class="action" href="services.html?platform=instagram">Explore</a>
+    </div>
+
+    <div class="card">
+      <h3>YouTube</h3>
+      <p class="muted">Explore YouTube marketing services.</p>
+      <a class="action" href="services.html?platform=youtube">Explore</a>
+    </div>
+
+    <div class="card">
+      <h3>Facebook</h3>
+      <p class="muted">Explore Facebook marketing services.</p>
+      <a class="action" href="services.html?platform=facebook">Explore</a>
+    </div>
+
+  </section>
+
+  <h2 class="section-title">My Account</h2>
+
+  <section class="card">
+    <p><strong>Full name</strong></p>
+    <p class="profile-value" id="profileName">Loading...</p>
+
+    <p><strong>Email address</strong></p>
+    <p class="profile-value" id="profileEmail">Loading...</p>
+
+    <div class="message" id="message"></div>
+  </section>
+
+</main>
+
+<footer>
+  © 2026 JickBoost. All rights reserved.
+</footer>
+
+<script>
+  const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+  const SUPABASE_PUBLISHABLE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+
+  const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY
+  );
+
+  async function loadDashboard() {
+    const message = document.getElementById("message");
+
+    try {
+      const { data: authData, error: authError } =
+        await supabaseClient.auth.getUser();
+
+      if (authError || !authData.user) {
+        window.location.replace("login.html");
+        return;
+      }
+
+      const user = authData.user;
+
+      const { data: profile, error: profileError } =
+        await supabaseClient
+          .from("profiles")
+          .select("full_name, email, account_type, wallet_balance")
+          .eq("id", user.id)
+          .single();
+
+      if (profileError) throw profileError;
+
+      const name = profile.full_name || user.email.split("@")[0];
+
+      document.getElementById("customerName").textContent = name;
+      document.getElementById("profileName").textContent = name;
+      document.getElementById("profileEmail").textContent = user.email;
+
+      document.getElementById("accountType").textContent =
+        profile.account_type || "Customer";
+
+      const balance = Number(profile.wallet_balance || 0);
+
+      document.getElementById("walletBalance").textContent =
+        "GH₵" + balance.toFixed(2);
+
+    } catch (error) {
+      message.textContent = error.message || "Unable to load your profile.";
+    }
+  }
+
+  document.getElementById("logoutButton").addEventListener("click", async () => {
+    const button = document.getElementById("logoutButton");
+    button.disabled = true;
+    button.textContent = "Logging out...";
+
+    const { error } = await supabaseClient.auth.signOut();
+
+    if (error) {
+      document.getElementById("message").textContent = error.message;
+      button.disabled = false;
+      button.textContent = "Logout";
+      return;
+    }
+
+    window.location.replace("login.html");
+  });
+
+  loadDashboard();
+</script>
+
+</body>
+</html>
