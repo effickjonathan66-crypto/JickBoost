@@ -1,307 +1,209 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101827">
-  <title>Create Account | JickBoost</title>
-
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#7047D7">
+  <title>JickBoost | Create Account</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
   <style>
     * { box-sizing: border-box; }
-
     body {
       margin: 0;
-      min-height: 100vh;
-      padding: 25px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       font-family: Arial, sans-serif;
-      color: #fff;
-      background: #0b1020;
+      background: #F5F5F8;
+      color: #252238;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
     }
-
-    .container {
+    .card {
       width: 100%;
-      max-width: 430px;
-      padding: 32px 25px;
-      border: 1px solid #29334d;
+      max-width: 420px;
+      background: white;
+      padding: 30px 24px;
       border-radius: 18px;
-      background: #151d32;
+      box-shadow: 0 8px 35px #25223812;
     }
-
     .logo {
-      text-align: center;
+      color: #7047D7;
       font-size: 29px;
-      font-weight: bold;
-      margin-bottom: 8px;
-    }
-
-    .logo span { color: #a78bfa; }
-
-    .subtitle {
+      font-weight: 800;
       text-align: center;
-      color: #aab3c7;
-      margin-bottom: 28px;
+      margin-bottom: 10px;
     }
-
+    h2 { text-align: center; margin-bottom: 8px; }
+    .sub {
+      text-align: center;
+      color: #777;
+      font-size: 14px;
+      margin-bottom: 25px;
+    }
     label {
       display: block;
-      margin: 17px 0 8px;
       font-size: 14px;
+      font-weight: 600;
+      margin: 15px 0 7px;
     }
-
     input {
       width: 100%;
       padding: 14px;
+      border: 1px solid #ddd;
       border-radius: 9px;
-      border: 1px solid #39445e;
-      background: #0d1427;
-      color: white;
-      outline: none;
       font-size: 15px;
+      outline: none;
     }
-
-    input:focus { border-color: #9b7bff; }
-
+    input:focus { border-color: #7047D7; }
     button {
       width: 100%;
-      padding: 15px;
-      margin-top: 24px;
+      padding: 14px;
       border: none;
       border-radius: 9px;
-      background: #8057f5;
-      color: white;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: bold;
       cursor: pointer;
+      margin-top: 18px;
     }
-
-    button:disabled {
-      opacity: .6;
-      cursor: not-allowed;
+    .primary {
+      background: #7047D7;
+      color: white;
     }
-
-    .google-button {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      margin-top: 0;
+    .google {
       background: white;
-      color: #222;
       border: 1px solid #ddd;
+      color: #252238;
     }
-
-    .google-button img {
-      width: 20px;
-      height: 20px;
-    }
-
     .divider {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin: 22px 0;
-      color: #aab3c7;
+      text-align: center;
+      color: #888;
+      margin: 20px 0;
       font-size: 13px;
     }
-
-    .divider::before,
-    .divider::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      background: #39445e;
-    }
-
     #message {
-      margin-top: 18px;
       text-align: center;
       font-size: 14px;
-      line-height: 1.5;
+      margin-top: 16px;
+      overflow-wrap: anywhere;
     }
-
     .links {
       text-align: center;
-      margin-top: 22px;
-      color: #aab3c7;
       font-size: 14px;
+      margin-top: 22px;
     }
-
-    a {
-      color: #b49aff;
-      text-decoration: none;
-    }
+    a { color: #7047D7; text-decoration: none; }
   </style>
 </head>
-
 <body>
-  <main class="container">
 
-    <div class="logo">Jick<span>Boost</span></div>
-    <p class="subtitle">Create your account and get started.</p>
+<div class="card">
+  <div class="logo">JickBoost</div>
+  <h2>Create your account</h2>
+  <p class="sub">Join JickBoost and grow your social media.</p>
 
-    <button type="button" class="google-button" id="googleButton">
-      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">
-      Continue with Google
+  <button class="google" id="googleBtn">
+    Continue with Google
+  </button>
+
+  <div class="divider">OR REGISTER WITH EMAIL</div>
+
+  <form id="registerForm">
+    <label>Full name</label>
+    <input id="name" type="text" placeholder="Your full name" required>
+
+    <label>Email address</label>
+    <input id="email" type="email" placeholder="you@example.com" required>
+
+    <label>Password</label>
+    <input id="password" type="password"
+      placeholder="At least 8 characters" minlength="8" required>
+
+    <button class="primary" id="registerBtn" type="submit">
+      Create Account
     </button>
+  </form>
 
-    <div class="divider">OR REGISTER WITH EMAIL</div>
+  <p id="message"></p>
 
-    <form id="registerForm">
+  <div class="links">
+    Already have an account?
+    <a href="login.html">Login</a>
+  </div>
+</div>
 
-      <label for="fullName">Full name</label>
-      <input
-        type="text"
-        id="fullName"
-        placeholder="Enter your full name"
-        autocomplete="name"
-        required
-      >
+<script>
+const SUPABASE_URL = "YOUR_SUPABASE_URL";
+const SUPABASE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
 
-      <label for="email">Email address</label>
-      <input
-        type="email"
-        id="email"
-        placeholder="Enter your email"
-        autocomplete="email"
-        required
-      >
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
 
-      <label for="password">Password</label>
-      <input
-        type="password"
-        id="password"
-        placeholder="At least 8 characters"
-        autocomplete="new-password"
-        minlength="8"
-        required
-      >
+const message = document.getElementById("message");
 
-      <label for="confirmPassword">Confirm password</label>
-      <input
-        type="password"
-        id="confirmPassword"
-        placeholder="Enter your password again"
-        autocomplete="new-password"
-        minlength="8"
-        required
-      >
+function showMessage(text, color = "#7047D7") {
+  message.style.color = color;
+  message.textContent = text;
+}
 
-      <button type="submit" id="registerButton">
-        Create Account
-      </button>
+document.getElementById("registerForm")
+.addEventListener("submit", async function(e) {
+  e.preventDefault();
 
-    </form>
+  const name = document.getElementById("name").value.trim();
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
 
-    <div id="message" role="status"></div>
+  const btn = document.getElementById("registerBtn");
+  btn.disabled = true;
+  btn.textContent = "Creating account...";
 
-    <div class="links">
-      Already have an account?
-      <a href="login.html">Login</a>
-    </div>
+  try {
+    const { error } = await db.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { full_name: name },
+        emailRedirectTo: window.location.origin + "/"
+      }
+    });
 
-  </main>
+    if (error) throw error;
 
-  <script>
-    const SUPABASE_URL = "https://sfqinuhxuyebsugjrdcg.supabase.co";
-    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_uSyngl_m_uYydGsDcZPV1g_aPhzXgQY";
-
-    const supabaseClient = window.supabase.createClient(
-      SUPABASE_URL,
-      SUPABASE_PUBLISHABLE_KEY
+    showMessage(
+      "Account created! Check your email to confirm your account.",
+      "green"
     );
 
-    const form = document.getElementById("registerForm");
-    const button = document.getElementById("registerButton");
-    const googleButton = document.getElementById("googleButton");
-    const message = document.getElementById("message");
+  } catch (error) {
+    showMessage(error.message, "red");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Create Account";
+  }
+});
 
-    // Google registration and login
-    googleButton.addEventListener("click", async () => {
-      googleButton.disabled = true;
-      googleButton.textContent = "Connecting to Google...";
+document.getElementById("googleBtn")
+.addEventListener("click", async function() {
+  try {
+    showMessage("Connecting to Google...");
 
-      try {
-        const { error } = await supabaseClient.auth.signInWithOAuth({
-          provider: "google",
-          options: {
-            redirectTo: window.location.origin + "/dashboard.html"
-          }
-        });
-
-        if (error) throw error;
-
-      } catch (error) {
-        message.style.color = "#ff8585";
-        message.textContent = error.message;
-        googleButton.disabled = false;
-        googleButton.textContent = "Continue with Google";
+    const { error } = await db.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: window.location.origin + "/"
       }
     });
 
-    // Email registration
-    form.addEventListener("submit", async function(event) {
-      event.preventDefault();
+    if (error) throw error;
 
-      const fullName = document.getElementById("fullName").value.trim();
-      const email = document.getElementById("email").value.trim();
-      const password = document.getElementById("password").value;
-      const confirmPassword = document.getElementById("confirmPassword").value;
-
-      message.style.color = "#ff8585";
-
-      if (password !== confirmPassword) {
-        message.textContent = "Your passwords do not match.";
-        return;
-      }
-
-      if (password.length < 8) {
-        message.textContent = "Password must contain at least 8 characters.";
-        return;
-      }
-
-      button.disabled = true;
-      button.textContent = "Creating account...";
-      message.textContent = "";
-
-      try {
-        const { data, error } = await supabaseClient.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { full_name: fullName },
-            emailRedirectTo: window.location.origin + "/login.html"
-          }
-        });
-
-        if (error) throw error;
-
-        message.style.color = "#65e6a3";
-
-        if (data.session) {
-          message.textContent = "Account created successfully! Redirecting...";
-
-          setTimeout(() => {
-            window.location.href = "dashboard.html";
-          }, 1500);
-        } else {
-          message.textContent =
-            "Account created! Please check your email and confirm your account before logging in.";
-          form.reset();
-        }
-
-      } catch (error) {
-        message.textContent = error.message || "Registration failed.";
-      } finally {
-        button.disabled = false;
-        button.textContent = "Create Account";
-      }
-    });
-  </script>
+  } catch (error) {
+    showMessage(error.message, "red");
+  }
+});
+</script>
 
 </body>
 </html>
