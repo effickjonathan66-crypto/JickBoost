@@ -36,64 +36,7 @@ function getSupabase() {
   });
 }
 
-// Verify Bachs webhook signature.
-function verifyBachsSignature(rawBody, headers, secret) {
-  const v2 = headers["x-bachs-signature-v2"];
-  const oldSignature = headers["x-bachs-signature"];
-  const timestampHeader = headers["x-bachs-timestamp"];
 
-  let timestamp;
-  let signatures = [];
-
-  if (v2) {
-    const parts = v2.split(",");
-    const timestampPart = parts.find(
-      p => p.trim().startsWith("t=")
-    );
-
-    if (!timestampPart) return false;
-
-    timestamp = timestampPart.trim().slice(2);
-
-    signatures = parts
-      .map(p => p.trim())
-      .filter(p => p.startsWith("v1="))
-      .map(p => p.slice(3));
-
-  } else if (oldSignature && timestampHeader) {
-    timestamp = timestampHeader;
-    signatures = [oldSignature];
-
-  } else {
-    return false;
-  }
-
-  const timestampNumber = Number(timestamp);
-
-  if (!Number.isInteger(timestampNumber)) return false;
-
-  if (Math.abs(Date.now() / 1000 - timestampNumber) > 300) {
-    return false;
-  }
-
-  const expected = crypto
-    .createHmac("sha256", secret)
-    .update(`${timestampNumber}.`)
-    .update(rawBody)
-    .digest("hex");
-
-  return signatures.some(signature => {
-    if (!/^[a-f0-9]{64}$/i.test(signature)) return false;
-
-    const expectedBuffer = Buffer.from(expected, "hex");
-    const receivedBuffer = Buffer.from(signature, "hex");
-
-    return crypto.timingSafeEqual(
-      expectedBuffer,
-      receivedBuffer
-    );
-  });
-}
 
 // Webhook health check.
 app.get("/api/webhooks/bachs", (req, res) => {
@@ -123,6 +66,87 @@ app.post(
 
       if (!Buffer.isBuffer(req.body)) {
         return res.status(400).json({
+   
+function verifyBachsSignature(rawBody, headers, secret) {
+  const v2 = headers["x-bachs-signature-v2"];
+  const oldSignature = headers["x-bachs-signature"];
+  const timestampHeader = headers["x-bachs-timestamp"];
+
+  let timestamp;
+  let signatures = [];
+
+  if (v2) {
+    const parts = v2.split(",");
+    const timestampPart = parts.find(
+      p => p.trim().startsWith("t=")
+    );
+
+    if (!timestampPart) {
+      console.error("Bachs signature: timestamp missing");
+      return false;
+    }
+
+    timestamp = timestampPart.trim().slice(2);
+
+    signatures = parts
+      .map(p => p.trim())
+      .filter(p => p.startsWith("v1="))
+      .map(p => p.slice(3));
+
+  } else if (oldSignature && timestampHeader) {
+    timestamp = timestampHeader;
+    signatures = [oldSignature];
+
+  } else {
+    console.error("Bachs signature: required headers missing");
+    return false;
+  }
+
+  const timestampNumber = Number(timestamp);
+
+  if (!Number.isInteger(timestampNumber)) {
+    console.error("Bachs signature: invalid timestamp");
+    return false;
+  }
+
+  const ageSeconds = Math.abs(
+    Date.now() / 1000 - timestampNumber
+  );
+
+  if (ageSeconds > 300) {
+    console.error(
+      "Bachs signature: timestamp outside five-minute window. Age:",
+      Math.round(ageSeconds),
+      "seconds"
+    );
+    return false;
+  }
+
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(`${timestampNumber}.`)
+    .update(rawBody)
+    .digest("hex");
+
+  const valid = signatures.some(signature => {
+    if (!/^[a-f0-9]{64}$/i.test(signature)) return false;
+
+    const expectedBuffer = Buffer.from(expected, "hex");
+    const receivedBuffer = Buffer.from(signature, "hex");
+
+    return crypto.timingSafeEqual(
+      expectedBuffer,
+      receivedBuffer
+    );
+  });
+
+  if (!valid) {
+    console.error("Bachs signature: HMAC verification failed");
+  }
+
+  return valid;
+}
+      
           success: false,
           message: "Invalid request body"
         });
