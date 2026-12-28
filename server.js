@@ -322,7 +322,7 @@ app.post("/api/deposits/create", async (req, res) => {
     if (
       !Number.isFinite(amount) ||
       amount < 10 ||
-      Math.round(amount * 1000) !== amount * 1000
+      Math.round(amount * 100) !== amount * 100
     ) {
       return res.status(400).json({
         success: false,
