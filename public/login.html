@@ -84,6 +84,39 @@
       cursor: not-allowed;
     }
 
+    .google-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 0;
+      background: white;
+      color: #222;
+      border: 1px solid #ddd;
+    }
+
+    .google-button img {
+      width: 20px;
+      height: 20px;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 22px 0;
+      color: #aab3c7;
+      font-size: 13px;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: #39445e;
+    }
+
     #message {
       margin-top: 18px;
       text-align: center;
@@ -104,11 +137,21 @@
 </head>
 
 <body>
+
   <main class="container">
+
     <div class="logo">Jick<span>Boost</span></div>
     <p class="subtitle">Welcome back! Login to your account.</p>
 
+    <button type="button" class="google-button" id="googleButton">
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">
+      Continue with Google
+    </button>
+
+    <div class="divider">OR LOGIN WITH EMAIL</div>
+
     <form id="loginForm">
+
       <label for="email">Email address</label>
       <input
         type="email"
@@ -128,6 +171,7 @@
       >
 
       <button type="submit" id="loginButton">Login</button>
+
     </form>
 
     <div id="message" role="status"></div>
@@ -138,6 +182,7 @@
       <br>
       <a href="index.html">Back to Home</a>
     </div>
+
   </main>
 
   <script>
@@ -151,8 +196,33 @@
 
     const form = document.getElementById("loginForm");
     const button = document.getElementById("loginButton");
+    const googleButton = document.getElementById("googleButton");
     const message = document.getElementById("message");
 
+    // Google login
+    googleButton.addEventListener("click", async () => {
+      googleButton.disabled = true;
+      googleButton.textContent = "Connecting to Google...";
+
+      try {
+        const { error } = await supabaseClient.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: window.location.origin + "/dashboard.html"
+          }
+        });
+
+        if (error) throw error;
+
+      } catch (error) {
+        message.style.color = "#ff8585";
+        message.textContent = error.message;
+        googleButton.disabled = false;
+        googleButton.textContent = "Continue with Google";
+      }
+    });
+
+    // Email login
     form.addEventListener("submit", async function(event) {
       event.preventDefault();
 
@@ -187,5 +257,6 @@
       }
     });
   </script>
+
 </body>
 </html>
