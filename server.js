@@ -306,12 +306,12 @@ app.post("/api/deposits/create", async (req, res) => {
 
     if (
       !Number.isFinite(amount) ||
-      amount < 11 ||
+      amount < 10 ||
       Math.round(amount * 1000) !== amount * 1000
     ) {
       return res.status(400).json({
         success: false,
-        message: "Enter a valid amount of at least GH₵11.00 with no more than two decimal places"
+        message: "Enter a valid amount of at least GH₵10.00 with no more than two decimal places"
       });
     }
 
