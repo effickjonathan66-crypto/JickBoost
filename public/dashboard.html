@@ -235,9 +235,50 @@ document.getElementById("ordersList").innerHTML=data.length?data.map(o=>`<div cl
 }
 
 async function deposit(){
-const amount=Number(document.getElementById("depositAmount").value);
-if(!Number.isFinite(amount)||amount<=0){notify("Enter a valid amount.");return}
-notify("Payment checkout integration is the next step.");
+  const amount = Number(
+    document.getElementById("depositAmount").value
+  );
+
+  if (!Number.isFinite(amount) || amount < 1) {
+    notify("Enter a valid amount of at least GH₵1.");
+    return;
+  }
+
+  notify("Connecting to secure payment checkout...");
+
+  try {
+    const { data: sessionData, error: sessionError } =
+      await db.auth.getSession();
+
+    if (sessionError || !sessionData.session) {
+      notify("Your session has expired. Please log in again.");
+      return;
+    }
+
+    const response = await fetch("/api/deposits/create", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + sessionData.session.access_token
+      },
+      body: JSON.stringify({ amount })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success || !result.checkout_url) {
+      notify(result.message || "Unable to start payment.");
+      return;
+    }
+
+    notify("Opening secure Bachs checkout...");
+
+    window.location.href = result.checkout_url;
+
+  } catch (error) {
+    console.error(error);
+    notify("Connection error. Please try again.");
+  }
 }
 
 async function requestWithdrawal(){
