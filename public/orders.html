@@ -19,24 +19,24 @@
     body {
       font-family: Arial, sans-serif;
       background: #101426;
-      color: #fff;
+      color: white;
       min-height: 100vh;
     }
 
     header {
-      padding: 20px;
       background: #171d33;
       border-bottom: 1px solid #292f49;
+      padding: 20px;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
 
     .logo {
-      font-size: 23px;
-      font-weight: bold;
       color: white;
       text-decoration: none;
+      font-size: 23px;
+      font-weight: bold;
     }
 
     .logo span {
@@ -70,29 +70,65 @@
       background: #191f36;
       border: 1px solid #2b3350;
       border-radius: 15px;
-      padding: 25px;
+      padding: 22px;
+      margin-bottom: 16px;
+    }
+
+    .account {
+      color: #a5abc1;
+      font-size: 13px;
       margin-bottom: 18px;
+      overflow-wrap: anywhere;
+    }
+
+    .order {
+      border: 1px solid #303955;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 15px;
+      background: #151b30;
+    }
+
+    .order h3 {
+      margin-bottom: 12px;
+      font-size: 18px;
+    }
+
+    .details {
+      color: #b7bfd4;
+      font-size: 14px;
+      line-height: 1.9;
+    }
+
+    .status {
+      display: inline-block;
+      padding: 6px 10px;
+      margin-top: 10px;
+      border-radius: 20px;
+      background: #34304e;
+      color: #d3bdff;
+      font-size: 12px;
+      text-transform: capitalize;
     }
 
     .empty {
       text-align: center;
-      padding: 55px 20px;
+      padding: 45px 15px;
     }
 
     .empty-icon {
       font-size: 45px;
-      margin-bottom: 18px;
+      margin-bottom: 15px;
     }
 
     .empty h2 {
-      margin-bottom: 10px;
-      font-size: 21px;
+      margin-bottom: 12px;
     }
 
     .empty p {
       color: #a5abc1;
       line-height: 1.6;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
     }
 
     .button {
@@ -111,22 +147,15 @@
       background: #7045df;
     }
 
-    .secondary {
-      background: #292f49;
-      margin-left: 8px;
+    .error {
+      color: #ff9999;
+      line-height: 1.6;
     }
 
-    .account {
-      color: #a5abc1;
-      font-size: 13px;
-      margin-bottom: 15px;
-      word-break: break-word;
-    }
-
-    .status {
-      color: #f5c66a;
-      font-size: 13px;
-      margin-top: 12px;
+    .loading {
+      color: #c3aaff;
+      text-align: center;
+      padding: 25px;
     }
 
     footer {
@@ -145,10 +174,6 @@
       h1 {
         font-size: 24px;
       }
-
-      .card {
-        padding: 20px;
-      }
     }
   </style>
 </head>
@@ -156,19 +181,24 @@
 <body>
 
 <header>
-  <a href="index.html" class="logo">Jick<span>Boost</span></a>
+  <a href="index.html" class="logo">
+    Jick<span>Boost</span>
+  </a>
   <a href="dashboard.html" class="back">← Dashboard</a>
 </header>
 
 <main>
   <h1>My Orders</h1>
   <p class="subtitle">
-    View and manage your JickBoost service orders.
+    Track your social media marketing service orders.
   </p>
 
   <div class="card">
-    <p class="account" id="accountEmail">Checking your account...</p>
-    <div id="ordersArea">
+    <p class="account" id="accountEmail">
+      Checking account...
+    </p>
+
+    <div id="ordersArea" class="loading">
       Loading your orders...
     </div>
   </div>
@@ -187,10 +217,97 @@
     SUPABASE_PUBLISHABLE_KEY
   );
 
-  async function loadOrders() {
-    const area = document.getElementById("ordersArea");
-    const email = document.getElementById("accountEmail");
+  const area = document.getElementById("ordersArea");
+  const accountEmail = document.getElementById("accountEmail");
 
+  function addText(parent, tag, value, className) {
+    const element = document.createElement(tag);
+    element.textContent = value;
+
+    if (className) {
+      element.className = className;
+    }
+
+    parent.appendChild(element);
+    return element;
+  }
+
+  function formatDate(value) {
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+      return "Date unavailable";
+    }
+
+    return date.toLocaleString();
+  }
+
+  function displayEmptyOrders() {
+    area.innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">📦</div>
+        <h2>No orders yet</h2>
+        <p>
+          You haven't placed any service orders.
+          Explore our services to get started.
+        </p>
+        <a href="services.html" class="button">
+          Explore Services
+        </a>
+      </div>
+    `;
+  }
+
+  function displayOrders(orders) {
+    area.innerHTML = "";
+
+    if (!orders || orders.length === 0) {
+      displayEmptyOrders();
+      return;
+    }
+
+    orders.forEach(order => {
+      const card = document.createElement("div");
+      card.className = "order";
+
+      addText(card, "h3", order.service_name || "Service order");
+
+      const details = document.createElement("div");
+      details.className = "details";
+
+      addText(details, "p", "Order ID: " + order.id);
+      addText(details, "p", "Platform: " + order.platform);
+      addText(details, "p", "Quantity: " + order.quantity);
+      addText(
+        details,
+        "p",
+        "Amount: GH₵ " + Number(order.amount).toFixed(2)
+      );
+      addText(
+        details,
+        "p",
+        "Payment: " + order.payment_status
+      );
+      addText(
+        details,
+        "p",
+        "Date: " + formatDate(order.created_at)
+      );
+
+      card.appendChild(details);
+
+      addText(
+        card,
+        "span",
+        "Order status: " + order.order_status,
+        "status"
+      );
+
+      area.appendChild(card);
+    });
+  }
+
+  async function loadOrders() {
     try {
       const { data: authData, error: authError } =
         await supabaseClient.auth.getUser();
@@ -200,32 +317,31 @@
         return;
       }
 
-      email.textContent = "Account: " + authData.user.email;
+      accountEmail.textContent =
+        "Account: " + authData.user.email;
 
-      area.innerHTML = `
-        <div class="empty">
-          <div class="empty-icon">📦</div>
-          <h2>No orders yet</h2>
-          <p>
-            You haven't placed any service orders yet.
-            Explore our services and submit your first request.
-          </p>
-          <a href="services.html" class="button">
-            Explore Services
-          </a>
-          <a href="dashboard.html" class="button secondary">
-            Dashboard
-          </a>
-        </div>
-        <p class="status">
-          Order history will appear here once order processing
-          and the order database are connected.
-        </p>
-      `;
+      const { data: orders, error } = await supabaseClient
+        .from("orders")
+        .select(
+          "id, service_name, platform, quantity, amount, payment_status, order_status, created_at"
+        )
+        .eq("user_id", authData.user.id)
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        throw error;
+      }
+
+      displayOrders(orders);
 
     } catch (error) {
+      console.error("Orders error:", error);
+
       area.innerHTML = `
-        <p>Unable to load your account. Please refresh the page.</p>
+        <p class="error">
+          We couldn't load your orders.
+          Please refresh the page or try again later.
+        </p>
       `;
     }
   }
