@@ -37,15 +37,26 @@ app.use(helmet({
 app.use(cors());
 
 // --------------------------------------------------
-// SUPABASE SERVICE-ROLE CONNECTION
+// SUPABASE CLIENTS
 // --------------------------------------------------
 
-function getSupabase() {
+function getSupabaseUrl() {
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (!url || !key) {
-    throw new Error("Supabase environment variables are missing");
+  if (!url) {
+    throw new Error("SUPABASE_URL is missing");
+  }
+
+  return url;
+}
+
+// Used only to verify customer login tokens.
+function getAuthSupabase() {
+  const url = getSupabaseUrl();
+  const key = process.env.SUPABASE_ANON_KEY;
+
+  if (!key) {
+    throw new Error("SUPABASE_ANON_KEY is missing");
   }
 
   return createClient(url, key, {
@@ -53,6 +64,61 @@ function getSupabase() {
       autoRefreshToken: false,
       persistSession: false
     }
+  });
+}
+
+// Used for privileged server-side database operations.
+function getAdminSupabase() {
+  const url = getSupabaseUrl();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!key) {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY is missing");
+  }
+
+  return createClient(url, key, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false
+    }
+  });
+}
+
+// Never log the actual keys.
+function getDatabaseKeyType() {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+
+  if (key.startsWith("sb_secret_")) {
+    return "Modern Supabase Secret key";
+  }
+
+  if (key.startsWith("sb_publishable_")) {
+    return "WARNING: Publishable key used as database key";
+  }
+
+  if (key.split(".").length === 3) {
+    try {
+      const payload = JSON.parse(
+        Buffer.from(key.split(".")[1], "base64url").toString()
+      );
+
+      return payload.role === "service_role"
+        ? "Legacy service_role key"
+        : `JWT key with role: ${payload.role || "unknown"}`;
+    } catch {
+      return "Unrecognized JWT key";
+    }
+  }
+
+  return key ? "Unrecognized key format" : "Missing";
+}
+
+function logSupabaseError(label, error) {
+  console.error(label, {
+    message: error?.message,
+    code: error?.code,
+    details: error?.details,
+    hint: error?.hint
   });
 }
 
@@ -80,9 +146,9 @@ async function authenticateUser(req, res, next) {
       });
     }
 
-    const supabase = getSupabase();
+    const authClient = getAuthSupabase();
 
-    const { data, error } = await supabase.auth.getUser(token);
+    const { data, error } = await authClient.auth.getUser(token);
 
     if (error || !data.user) {
       return res.status(401).json({
@@ -91,8 +157,9 @@ async function authenticateUser(req, res, next) {
       });
     }
 
+    // Database operations use the privileged server-side client.
     req.user = data.user;
-    req.supabase = supabase;
+    req.supabase = getAdminSupabase();
 
     next();
 
@@ -101,7 +168,7 @@ async function authenticateUser(req, res, next) {
 
     return res.status(500).json({
       success: false,
-      message: "Authentication failed"
+      message: "Authentication configuration failed"
     });
   }
 }
@@ -154,7 +221,9 @@ function buildServicePayload(body, partial = false) {
       throw new Error("Invalid service description");
     }
 
-    payload.description = String(body.description || "").trim().slice(0, 2000);
+    payload.description = String(body.description || "")
+      .trim()
+      .slice(0, 2000);
   }
 
   if (!partial || body.price_per_1000 !== undefined) {
@@ -248,12 +317,100 @@ app.get(
 );
 
 // --------------------------------------------------
+// ADMIN: DATABASE DIAGNOSTICS
+// --------------------------------------------------
+
+app.get(
+  "/api/admin/diagnostics",
+  authenticateUser,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const supabase = req.supabase;
+
+      const results = {};
+
+      const serviceTest = await supabase
+        .from("jickboost_services")
+        .select("id")
+        .limit(1);
+
+      results.services = serviceTest.error
+        ? {
+            success: false,
+            error: serviceTest.error.message,
+            code: serviceTest.error.code,
+            details: serviceTest.error.details,
+            hint: serviceTest.error.hint
+          }
+        : {
+            success: true,
+            message: "Service table is accessible"
+          };
+
+      const orderTest = await supabase
+        .from("orders")
+        .select("id")
+        .limit(1);
+
+      results.orders = orderTest.error
+        ? {
+            success: false,
+            error: orderTest.error.message,
+            code: orderTest.error.code,
+            details: orderTest.error.details,
+            hint: orderTest.error.hint
+          }
+        : {
+            success: true,
+            message: "Orders table is accessible"
+          };
+
+      const walletTest = await supabase
+        .from("wallet_deposits")
+        .select("id")
+        .limit(1);
+
+      results.wallet_deposits = walletTest.error
+        ? {
+            success: false,
+            error: walletTest.error.message,
+            code: walletTest.error.code
+          }
+        : {
+            success: true,
+            message: "Wallet deposits table is accessible"
+          };
+
+      return res.json({
+        success: true,
+        database_key_type: getDatabaseKeyType(),
+        supabase_url_configured: Boolean(process.env.SUPABASE_URL),
+        anon_key_configured: Boolean(process.env.SUPABASE_ANON_KEY),
+        database_key_configured: Boolean(
+          process.env.SUPABASE_SERVICE_ROLE_KEY
+        ),
+        tables: results
+      });
+
+    } catch (error) {
+      console.error("Database diagnostics error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not run database diagnostics"
+      });
+    }
+  }
+);
+
+// --------------------------------------------------
 // CUSTOMER SERVICE CATALOGUE
 // --------------------------------------------------
 
 app.get("/api/services", async (req, res) => {
   try {
-    const supabase = getSupabase();
+    const supabase = getAdminSupabase();
 
     const { data, error } = await supabase
       .from("jickboost_services")
@@ -262,7 +419,7 @@ app.get("/api/services", async (req, res) => {
       .order("created_at", { ascending: false });
 
     if (error) {
-      console.error("Service catalogue error:", error.message);
+      logSupabaseError("Service catalogue error:", error);
 
       return res.status(500).json({
         success: false,
@@ -301,7 +458,7 @@ app.get(
         .order("created_at", { ascending: false });
 
       if (error) {
-        console.error("Admin services error:", error.message);
+        logSupabaseError("Admin services error:", error);
 
         return res.status(500).json({
           success: false,
@@ -344,7 +501,7 @@ app.post(
         .single();
 
       if (error) {
-        console.error("Create service error:", error.message);
+        logSupabaseError("Create service error:", error);
 
         return res.status(500).json({
           success: false,
@@ -403,7 +560,7 @@ app.patch(
         .maybeSingle();
 
       if (error) {
-        console.error("Update service error:", error.message);
+        logSupabaseError("Update service error:", error);
 
         return res.status(500).json({
           success: false,
@@ -460,7 +617,7 @@ app.delete(
         .maybeSingle();
 
       if (error) {
-        console.error("Delete service error:", error.message);
+        logSupabaseError("Delete service error:", error);
 
         return res.status(500).json({
           success: false,
@@ -683,7 +840,7 @@ app.post(
         });
       }
 
-      const supabase = getSupabase();
+      const supabase = getAdminSupabase();
 
       const { data: result, error } = await supabase.rpc(
         "process_bachs_deposit",
@@ -700,7 +857,7 @@ app.post(
       );
 
       if (error) {
-        console.error("Deposit processing failed:", error.message);
+        logSupabaseError("Deposit processing failed:", error);
 
         return res.status(500).json({
           success: false,
@@ -760,7 +917,7 @@ app.get(
         .limit(200);
 
       if (error) {
-        console.error("Admin orders error:", error.message);
+        logSupabaseError("Admin orders error:", error);
 
         return res.status(500).json({
           success: false,
@@ -837,7 +994,7 @@ app.patch(
         .maybeSingle();
 
       if (error) {
-        console.error("Order status update error:", error.message);
+        logSupabaseError("Order status update error:", error);
 
         return res.status(500).json({
           success: false,
@@ -930,7 +1087,7 @@ app.post(
         });
 
       if (insertError) {
-        console.error("Pending deposit error:", insertError.message);
+        logSupabaseError("Pending deposit error:", insertError);
 
         return res.status(500).json({
           success: false,
@@ -1010,7 +1167,7 @@ app.post(
         .eq("user_id", user.id);
 
       if (updateError) {
-        console.error("Checkout ID update error:", updateError.message);
+        logSupabaseError("Checkout ID update error:", updateError);
 
         return res.status(500).json({
           success: false,
@@ -1116,4 +1273,9 @@ app.use((error, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(`JickBoost server running on port ${PORT}`);
+  console.log("Supabase database key type:", getDatabaseKeyType());
+  console.log(
+    "Supabase anon key configured:",
+    Boolean(process.env.SUPABASE_ANON_KEY)
+  );
 });
