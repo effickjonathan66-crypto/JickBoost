@@ -474,7 +474,10 @@ async function loadWallet(){
  $("referralPageBalance").textContent=
   money(wallet.referral_balance);
 
- $("referralCode").value=wallet.referral_code || "Not assigned";
+ $("referralCode").value =
+ String(wallet.referral_code || "").trim() || "Not assigned";
+
+$("referralCode").readOnly = true;
 
  updateOrderCalculation();
 }
