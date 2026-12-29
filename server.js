@@ -891,6 +891,110 @@ app.post(
 app.use(express.json({ limit: "100kb" }));
 
 // --------------------------------------------------
+// CUSTOMER: CREATE ORDER USING WALLET
+// --------------------------------------------------
+
+app.post(
+  "/api/orders/create",
+  authenticateUser,
+  async (req, res) => {
+    try {
+      const userId = req.user.id;
+
+      const serviceId = String(req.body.service_id || "").trim();
+      const targetLink = String(req.body.target_link || "").trim();
+      const quantity = Number(req.body.quantity);
+
+      const uuidPattern =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+      if (!uuidPattern.test(serviceId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Please select a valid service"
+        });
+      }
+
+      if (
+        !targetLink ||
+        targetLink.length < 2 ||
+        targetLink.length > 1000
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Please enter a valid username or link"
+        });
+      }
+
+      if (
+        !Number.isSafeInteger(quantity) ||
+        quantity < 1
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Please enter a valid quantity"
+        });
+      }
+
+      const { data, error } = await req.supabase.rpc(
+        "create_jickboost_order",
+        {
+          p_user_id: userId,
+          p_service_id: serviceId,
+          p_target_link: targetLink,
+          p_quantity: quantity
+        }
+      );
+
+      if (error) {
+        logSupabaseError("Customer order creation error:", error);
+
+        const message = error.message || "";
+
+        const validationErrors = [
+          "Insufficient wallet balance",
+          "Insufficient available wallet funds",
+          "Service is unavailable",
+          "Wallet not found",
+          "Please enter a valid username or link",
+          "Invalid quantity"
+        ];
+
+        const matchedError = validationErrors.find(
+          item => message.includes(item)
+        );
+
+        return res.status(matchedError ? 400 : 500).json({
+          success: false,
+          message: matchedError || "Could not create your order"
+        });
+      }
+
+      if (!data || data.success !== true) {
+        return res.status(500).json({
+          success: false,
+          message: "Order processing was unsuccessful"
+        });
+      }
+
+      return res.status(201).json({
+        success: true,
+        message: "Your order was placed successfully",
+        order: data
+      });
+
+    } catch (error) {
+      console.error("Customer order error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Something went wrong while placing your order"
+      });
+    }
+  }
+);
+
+// --------------------------------------------------
 // ADMIN: VIEW CUSTOMER ORDERS
 // --------------------------------------------------
 
