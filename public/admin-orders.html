@@ -5,277 +5,275 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7047D7">
-<title>JickBoost | Manage Orders</title>
+<title>JickBoost | Admin Orders</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f5f3fb;color:#211a35}
-header{background:#7047d7;color:white;padding:20px}
+body{margin:0;background:#f5f3fb;color:#241b38;font-family:Arial,sans-serif}
+header{background:#7047d7;color:white;padding:22px}
 header h2{margin:0 0 6px}
-header p{margin:0;font-size:13px;opacity:.9}
-main{max-width:1000px;margin:22px auto;padding:0 14px}
-.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
-button,.refresh{border:0;border-radius:9px;padding:11px 15px;font-weight:bold;cursor:pointer}
-.refresh{background:#7047d7;color:white}
-.logout{background:#eee8ff;color:#5632b5}
-#message{margin:12px 0;color:#5632b5;font-size:14px}
-.order{background:white;border-radius:13px;padding:16px;margin-bottom:13px;box-shadow:0 2px 10px #211a3510}
-.order-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.order h3{margin:0 0 8px;font-size:17px}
-.meta{font-size:13px;color:#625b70;line-height:1.8;overflow-wrap:anywhere}
-.status{display:inline-block;padding:5px 9px;border-radius:20px;background:#eee8ff;color:#5632b5;font-size:12px;font-weight:bold}
-select{padding:11px;border:1px solid #ddd5ef;border-radius:8px;background:white;max-width:100%}
-.update{background:#7047d7;color:white}
+header p{margin:0;font-size:13px}
+main{max-width:950px;margin:22px auto;padding:0 14px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap}
+button{border:0;border-radius:9px;padding:12px 16px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+.refresh,.update{background:#7047d7;color:white}
+.logout{background:#eee7ff;color:#5632b5}
+#message{margin:18px 0;font-size:14px;overflow-wrap:anywhere}
+.order{background:white;border-radius:13px;padding:17px;margin-bottom:13px;box-shadow:0 2px 10px #0000000b}
+.order h3{margin:0 0 10px}
+.meta{font-size:13px;color:#625b70;line-height:1.9;overflow-wrap:anywhere}
+select{padding:11px;border:1px solid #ddd5ef;border-radius:8px;background:white}
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
-.empty{background:white;border-radius:12px;padding:25px;text-align:center;color:#625b70}
-.small{font-size:11px;color:#80788e;margin-top:9px}
-@media(min-width:650px){.order{padding:20px}}
+.status{background:#eee8ff;color:#5632b5;border-radius:20px;padding:5px 9px;font-size:12px}
+.empty{background:white;border-radius:12px;padding:25px;text-align:center}
 </style>
 </head>
 <body>
 
 <header>
-  <h2>JickBoost Orders</h2>
-  <p>Administrator order management</p>
+<h2>JickBoost Orders</h2>
+<p>Administrator order management</p>
 </header>
 
 <main>
-  <div class="toolbar">
-    <button class="refresh" id="refreshBtn">Refresh orders</button>
-    <button class="logout" id="logoutBtn">Log out</button>
-  </div>
+<div class="toolbar">
+<button class="refresh" id="refreshBtn">Refresh orders</button>
+<button class="logout" id="logoutBtn">Log out</button>
+</div>
 
-  <div id="message">Checking administrator access...</div>
-  <section id="orders"></section>
+<div id="message">Starting admin page...</div>
+<div id="orders"></div>
 </main>
 
 <script>
-const SUPABASE_URL = "https://sfqinuhxuyebsugjrdcg.supabase.co";
-const SUPABASE_KEY = "sb_publishable_uSyngl_m_uYydGsDcZPV1g_aPhzXgQY";
+(function(){
 
-const supabase = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+const SUPABASE_URL =
+"https://sfqinuhxuyebsugjrdcg.supabase.co";
+
+const SUPABASE_KEY =
+"sb_publishable_uSyngl_m_uYydGsDcZPV1g_aPhzXgQY";
 
 const message = document.getElementById("message");
-const ordersContainer = document.getElementById("orders");
+const ordersBox = document.getElementById("orders");
+const refreshBtn = document.getElementById("refreshBtn");
+const logoutBtn = document.getElementById("logoutBtn");
 
-let accessToken = "";
+let client = null;
+let token = "";
 
-function showMessage(text) {
+function say(text){
   message.textContent = text;
 }
 
-async function apiRequest(url, options = {}) {
-  const response = await fetch(url, {
+function escapeHTML(value){
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[c]);
+}
+
+async function api(url, options = {}){
+  const response = await fetch(url,{
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": "Bearer " + accessToken,
+    headers:{
+      "Authorization":"Bearer " + token,
+      "Content-Type":"application/json",
       ...(options.headers || {})
     }
   });
 
-  const result = await response.json();
+  let result;
 
-  if (!response.ok || !result.success) {
-    throw new Error(result.message || "Request failed");
+  try{
+    result = await response.json();
+  }catch{
+    throw new Error("Server returned an invalid response.");
+  }
+
+  if(!response.ok || !result.success){
+    throw new Error(result.message || "Request failed.");
   }
 
   return result;
 }
 
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
+function money(value){
+  const n = Number(value);
+  return Number.isFinite(n) ? "GHS " + n.toFixed(2) : "GHS —";
 }
 
-function formatDate(value) {
-  if (!value) return "Not available";
+function renderOrders(orders){
 
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "Not available";
-
-  return date.toLocaleString();
-}
-
-function formatMoney(value) {
-  const amount = Number(value);
-
-  if (!Number.isFinite(amount)) return "GHS —";
-
-  return "GHS " + amount.toFixed(2);
-}
-
-function statusOptions(current) {
-  const statuses = [
-    "pending",
-    "processing",
-    "completed",
-    "cancelled"
-  ];
-
-  return statuses.map(status => `
-    <option value="${status}"
-      ${current === status ? "selected" : ""}>
-      ${status.charAt(0).toUpperCase() + status.slice(1)}
-    </option>
-  `).join("");
-}
-
-function renderOrders(orders) {
-  if (!orders.length) {
-    ordersContainer.innerHTML =
-      '<div class="empty">No customer orders found.</div>';
+  if(!orders.length){
+    ordersBox.innerHTML =
+      '<div class="empty">No orders have been placed yet.</div>';
     return;
   }
 
-  ordersContainer.innerHTML = orders.map(order => `
-    <article class="order">
-      <div class="order-top">
-        <div>
-          <h3>${escapeHTML(order.service_name || "Unnamed service")}</h3>
-          <span class="status">
-            ${escapeHTML(order.order_status || "unknown")}
-          </span>
+  ordersBox.innerHTML = orders.map(order => {
+
+    const id = escapeHTML(order.id);
+    const status = order.order_status || "pending";
+
+    return `
+      <div class="order">
+        <h3>${escapeHTML(order.service_name || "Unnamed service")}</h3>
+
+        <p><span class="status">
+          ${escapeHTML(status)}
+        </span></p>
+
+        <div class="meta">
+          Platform: ${escapeHTML(order.platform || "Not specified")}<br>
+          Quantity: ${escapeHTML(order.quantity ?? "—")}<br>
+          Amount: ${money(order.amount)}<br>
+          Payment status: ${escapeHTML(order.payment_status || "unknown")}<br>
+          Customer ID: ${escapeHTML(order.user_id || "Unavailable")}<br>
+          Order ID: ${id}<br>
+          Created: ${escapeHTML(order.created_at || "Unavailable")}
         </div>
-        <strong>${formatMoney(order.amount)}</strong>
+
+        <div class="controls">
+          <select id="status-${id}">
+            ${["pending","processing","completed","cancelled"].map(s =>
+              `<option value="${s}" ${s===status?"selected":""}>
+                ${s.charAt(0).toUpperCase()+s.slice(1)}
+              </option>`
+            ).join("")}
+          </select>
+
+          <button class="update" data-id="${id}">
+            Update status
+          </button>
+        </div>
       </div>
+    `;
+  }).join("");
 
-      <div class="meta">
-        Platform: ${escapeHTML(order.platform || "Not specified")}<br>
-        Quantity: ${escapeHTML(order.quantity ?? "—")}<br>
-        Payment: ${escapeHTML(order.payment_status || "unknown")}<br>
-        Customer ID: ${escapeHTML(order.user_id || "Unavailable")}<br>
-        Order ID: ${escapeHTML(order.id)}<br>
-        Created: ${escapeHTML(formatDate(order.created_at))}
-      </div>
+  ordersBox.querySelectorAll(".update").forEach(button => {
+    button.addEventListener("click", async () => {
+      const id = button.dataset.id;
+      const select = document.getElementById("status-" + id);
 
-      <div class="controls">
-        <select id="status-${escapeHTML(order.id)}">
-          ${statusOptions(order.order_status)}
-        </select>
+      if(!select) return;
 
-        <button class="update"
-          data-order-id="${escapeHTML(order.id)}">
-          Update status
-        </button>
-      </div>
+      if(!confirm("Update this order's fulfilment status?")) return;
 
-      <div class="small">
-        Updating fulfilment status does not change payment status.
-      </div>
-    </article>
-  `).join("");
+      try{
+        button.disabled = true;
+        say("Updating order...");
 
-  ordersContainer.querySelectorAll(".update").forEach(button => {
-    button.addEventListener("click", () => {
-      updateOrder(button.dataset.orderId);
+        await api(
+          "/api/admin/orders/" + encodeURIComponent(id) + "/status",
+          {
+            method:"PATCH",
+            body:JSON.stringify({
+              order_status:select.value
+            })
+          }
+        );
+
+        say("Order updated successfully.");
+        await loadOrders();
+
+      }catch(error){
+        say("Update failed: " + error.message);
+        button.disabled = false;
+      }
     });
   });
 }
 
-async function loadOrders() {
-  try {
-    showMessage("Loading orders...");
+async function loadOrders(){
+  try{
+    refreshBtn.disabled = true;
+    say("Loading customer orders...");
 
-    const result = await apiRequest("/api/admin/orders");
+    const result = await api("/api/admin/orders");
 
     renderOrders(result.orders || []);
 
-    showMessage(
-      "Showing " + (result.orders || []).length + " recent orders."
-    );
+    say("Loaded " + (result.orders || []).length + " orders.");
 
-  } catch (error) {
-    showMessage(error.message);
+  }catch(error){
+    say("Could not load orders: " + error.message);
+  }finally{
+    refreshBtn.disabled = false;
   }
 }
 
-async function updateOrder(orderId) {
-  const select = document.getElementById("status-" + orderId);
+async function start(){
 
-  if (!select) return;
+  try{
 
-  const newStatus = select.value;
+    say("Checking Supabase connection...");
 
-  if (!confirm("Change this order's fulfilment status to " + newStatus + "?")) {
-    return;
-  }
+    if(!window.supabase){
+      throw new Error("Supabase library did not load. Check your internet connection.");
+    }
 
-  try {
-    showMessage("Updating order...");
-
-    await apiRequest(
-      "/api/admin/orders/" + encodeURIComponent(orderId) + "/status",
-      {
-        method: "PATCH",
-        body: JSON.stringify({
-          order_status: newStatus
-        })
-      }
+    client = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
     );
 
-    showMessage("Order status updated successfully.");
+    say("Checking login session...");
 
-    await loadOrders();
+    const {data,error} = await client.auth.getSession();
 
-  } catch (error) {
-    showMessage(error.message);
-  }
-}
+    if(error){
+      throw new Error(error.message);
+    }
 
-async function startPage() {
-  try {
-    const { data, error } = await supabase.auth.getSession();
-
-    if (error || !data.session) {
-      location.href = "/login.html";
+    if(!data.session){
+      say("You are not logged in. Redirecting to login...");
+      setTimeout(() => location.href="/login.html",1200);
       return;
     }
 
-    accessToken = data.session.access_token;
+    token = data.session.access_token;
 
-    await apiRequest("/api/admin/check");
+    say("Verifying administrator access...");
+
+    await api("/api/admin/check");
 
     await loadOrders();
 
-  } catch (error) {
-    showMessage(error.message);
-
-    if (
-      error.message.toLowerCase().includes("administrator") ||
-      error.message.toLowerCase().includes("unauthorized")
-    ) {
-      setTimeout(() => {
-        location.href = "/dashboard.html";
-      }, 1800);
-    }
+  }catch(error){
+    say("Page error: " + (error.message || "Unknown error"));
   }
 }
 
-document.getElementById("refreshBtn").addEventListener(
-  "click",
-  loadOrders
-);
+refreshBtn.addEventListener("click",loadOrders);
 
-document.getElementById("logoutBtn").addEventListener(
-  "click",
-  async () => {
-    await supabase.auth.signOut();
-    location.href = "/login.html";
+logoutBtn.addEventListener("click",async function(){
+  try{
+    logoutBtn.disabled = true;
+
+    if(client){
+      await client.auth.signOut();
+    }
+
+    location.href="/login.html";
+
+  }catch(error){
+    say("Logout error: " + error.message);
+    logoutBtn.disabled = false;
   }
-);
+});
 
-startPage();
+window.addEventListener("error",function(event){
+  say("JavaScript error: " + event.message);
+});
+
+start();
+
+})();
 </script>
-
 </body>
 </html>
