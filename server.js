@@ -522,6 +522,58 @@ app.post(
   }
 );
 
+
+// --------------------------------------------------
+// CUSTOMER: VIEW MY ORDERS
+// --------------------------------------------------
+
+app.get(
+  "/api/orders/my",
+  authenticateUser,
+  async (req, res) => {
+    try {
+      const { data, error } = await req.supabase
+        .from("orders")
+        .select(`
+          id,
+          service_name,
+          platform,
+          target_link,
+          quantity,
+          amount,
+          payment_status,
+          order_status,
+          created_at
+        `)
+        .eq("user_id", req.user.id)
+        .order("created_at", { ascending: false })
+        .limit(50);
+
+      if (error) {
+        logSupabaseError("Customer order history error:", error);
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not load your orders"
+        });
+      }
+
+      return res.json({
+        success: true,
+        orders: data || []
+      });
+
+    } catch (error) {
+      console.error("Customer order history error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not load your orders"
+      });
+    }
+  }
+);
+
 // --------------------------------------------------
 // ADMIN: UPDATE SERVICE
 // --------------------------------------------------
