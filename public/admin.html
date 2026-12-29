@@ -26,8 +26,9 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .primary{background:#7047D7;color:white;width:100%;margin-top:16px}
 .secondary{background:#F1ECFC;color:#7047D7}
 .danger{background:#FCE8E8;color:#B42318}
-.service,.order{border:1px solid #eee;border-radius:12px;padding:15px;margin-top:12px}
-.service h4,.order h4{margin:0 0 7px}
+.success{background:#E7F7EC;color:#16803C}
+.service,.order,.withdrawal{border:1px solid #eee;border-radius:12px;padding:15px;margin-top:12px}
+.service h4,.order h4,.withdrawal h4{margin:0 0 7px}
 .meta{font-size:13px;color:#686477;line-height:1.8;overflow-wrap:anywhere}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .actions button{flex:1}
@@ -42,6 +43,9 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .order select{margin-top:12px}
 .order button{margin-top:9px;width:100%}
 .order-status{font-weight:bold;text-transform:capitalize}
+.withdrawal textarea{margin-top:10px}
+.withdrawal .actions button{margin-top:0}
+.withdrawal-amount{font-size:19px;font-weight:bold;color:#7047D7;margin:8px 0}
 @media(max-width:520px){
   .grid{grid-template-columns:1fr 1fr}
   .top{align-items:flex-start}
@@ -56,7 +60,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
   <div class="top">
     <div>
       <h2>JickBoost Admin</h2>
-      <p>Manage your social media services and orders</p>
+      <p>Manage services, orders and withdrawals</p>
     </div>
     <button class="secondary header-button" id="logoutButton">Logout</button>
   </div>
@@ -130,6 +134,20 @@ button:disabled{opacity:.55;cursor:not-allowed}
       </form>
     </section>
 
+    <!-- WITHDRAWAL REQUESTS -->
+    <section class="card">
+      <div class="top">
+        <h3>Withdrawal Requests</h3>
+        <button class="secondary" id="refreshWithdrawalsButton">
+          Refresh
+        </button>
+      </div>
+
+      <div id="withdrawalCount" class="meta"></div>
+      <div id="withdrawalList">Loading withdrawal requests...</div>
+      <div id="withdrawalMessage" class="status" role="status"></div>
+    </section>
+
     <!-- CUSTOMER ORDERS -->
     <section class="card">
       <div class="top">
@@ -179,6 +197,7 @@ const $ = id => document.getElementById(id);
 let currentSession = null;
 let services = [];
 let orders = [];
+let withdrawals = [];
 let saving = false;
 
 // --------------------------------------------------
@@ -248,18 +267,15 @@ async function initialize() {
 
     currentSession = data.session;
 
-    const result = await apiRequest("/api/admin/check");
-
-    if (!result.success) {
-      throw new Error("Administrator access denied.");
-    }
+    await apiRequest("/api/admin/check");
 
     $("loading").classList.add("hidden");
     $("adminArea").classList.remove("hidden");
 
     await Promise.all([
       loadServices(),
-      loadOrders()
+      loadOrders(),
+      loadWithdrawals()
     ]);
 
   } catch (error) {
@@ -278,6 +294,278 @@ async function initialize() {
     }
   }
 }
+
+// --------------------------------------------------
+// LOAD WITHDRAWAL REQUESTS
+// --------------------------------------------------
+
+async function loadWithdrawals() {
+  $("withdrawalList").textContent =
+    "Loading withdrawal requests...";
+
+  $("refreshWithdrawalsButton").disabled = true;
+  $("withdrawalMessage").textContent = "";
+
+  try {
+    const result = await apiRequest("/api/admin/withdrawals");
+
+    withdrawals = result.withdrawals || result.requests || [];
+
+    renderWithdrawals();
+
+  } catch (error) {
+    console.error("Withdrawal loading error:", error);
+
+    $("withdrawalList").textContent =
+      "Could not load withdrawals: " + error.message;
+
+  } finally {
+    $("refreshWithdrawalsButton").disabled = false;
+  }
+}
+
+// --------------------------------------------------
+// DISPLAY WITHDRAWAL REQUESTS
+// --------------------------------------------------
+
+function renderWithdrawals() {
+  $("withdrawalCount").textContent =
+    withdrawals.length + " withdrawal request(s) found";
+
+  if (!withdrawals.length) {
+    $("withdrawalList").innerHTML =
+      '<div class="empty">No withdrawal requests yet.</div>';
+    return;
+  }
+
+  $("withdrawalList").innerHTML = withdrawals.map(item => {
+    const status = String(item.status || "pending").toLowerCase();
+
+    const validStatuses = [
+      "pending",
+      "approved",
+      "rejected",
+      "paid"
+    ];
+
+    const safeStatus = validStatuses.includes(status)
+      ? status
+      : "pending";
+
+    let actionButtons = "";
+
+    if (safeStatus === "pending") {
+      actionButtons = `
+        <button class="success"
+          data-withdraw-action="approve"
+          data-id="${escapeHTML(item.id)}">
+          Approve
+        </button>
+
+        <button class="danger"
+          data-withdraw-action="reject"
+          data-id="${escapeHTML(item.id)}">
+          Reject
+        </button>
+      `;
+    } else if (safeStatus === "approved") {
+      actionButtons = `
+        <button class="success"
+          data-withdraw-action="paid"
+          data-id="${escapeHTML(item.id)}">
+          Mark as Paid
+        </button>
+
+        <button class="danger"
+          data-withdraw-action="reject"
+          data-id="${escapeHTML(item.id)}">
+          Reject
+        </button>
+      `;
+    }
+
+    return `
+      <div class="withdrawal">
+
+        <div class="top">
+          <h4>Withdrawal Request</h4>
+          <span class="pill">
+            ${escapeHTML(safeStatus.toUpperCase())}
+          </span>
+        </div>
+
+        <div class="withdrawal-amount">
+          ${money(item.amount)}
+        </div>
+
+        <div class="meta">
+          Request ID: ${escapeHTML(item.id)}<br>
+          Customer ID: ${escapeHTML(item.user_id || "Not available")}<br>
+          Network: ${escapeHTML(item.network || "Not specified")}<br>
+          MoMo Number: <strong>${escapeHTML(item.phone_number || "Not available")}</strong><br>
+          Created: ${
+            item.created_at
+              ? escapeHTML(new Date(item.created_at).toLocaleString())
+              : "Not available"
+          }<br>
+          Admin note: ${escapeHTML(item.admin_note || "None")}
+        </div>
+
+        ${
+          actionButtons
+            ? `
+              <label for="withdraw-note-${escapeHTML(item.id)}">
+                Admin note
+              </label>
+
+              <textarea
+                id="withdraw-note-${escapeHTML(item.id)}"
+                placeholder="Optional note about this request"
+              ></textarea>
+
+              <div class="actions">
+                ${actionButtons}
+              </div>
+            `
+            : ""
+        }
+
+      </div>
+    `;
+  }).join("");
+}
+
+// --------------------------------------------------
+// UPDATE WITHDRAWAL STATUS
+// --------------------------------------------------
+
+$("withdrawalList").addEventListener("click", async event => {
+  const button = event.target.closest(
+    "button[data-withdraw-action]"
+  );
+
+  if (!button) return;
+
+  const id = button.dataset.id;
+  const action = button.dataset.withdrawAction;
+
+  const allowed = ["approve", "reject", "paid"];
+
+  if (!allowed.includes(action)) return;
+
+  const request = withdrawals.find(
+    item => String(item.id) === String(id)
+  );
+
+  if (!request) {
+    alert("Withdrawal request not found. Refresh the list.");
+    return;
+  }
+
+  const currentStatus =
+    String(request.status || "pending").toLowerCase();
+
+  if (
+    action === "approve" &&
+    currentStatus !== "pending"
+  ) {
+    alert("Only pending requests can be approved.");
+    return;
+  }
+
+  if (
+    action === "reject" &&
+    !["pending", "approved"].includes(currentStatus)
+  ) {
+    alert("This request cannot be rejected.");
+    return;
+  }
+
+  if (
+    action === "paid" &&
+    currentStatus !== "approved"
+  ) {
+    alert("Only approved requests can be marked as paid.");
+    return;
+  }
+
+  const newStatus = action === "paid"
+    ? "paid"
+    : action === "approve"
+      ? "approved"
+      : "rejected";
+
+  const noteInput = $("withdraw-note-" + id);
+  const adminNote = noteInput ? noteInput.value.trim() : "";
+
+  let confirmation = "";
+
+  if (newStatus === "approved") {
+    confirmation =
+      "Approve this withdrawal request for " +
+      money(request.amount) + "?";
+  }
+
+  if (newStatus === "rejected") {
+    confirmation =
+      "Reject this withdrawal request? The reserved money will be returned to the customer's wallet.";
+  }
+
+  if (newStatus === "paid") {
+    confirmation =
+      "Have you already sent " +
+      money(request.amount) +
+      " to " + request.phone_number +
+      " through " + request.network +
+      " Mobile Money? Only continue if payment has been sent.";
+  }
+
+  if (!confirm(confirmation)) return;
+
+  button.disabled = true;
+  button.textContent = "Updating...";
+
+  try {
+    const result = await apiRequest(
+      "/api/admin/withdrawals/" +
+      encodeURIComponent(id) +
+      "/status",
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: newStatus,
+          admin_note: adminNote
+        })
+      }
+    );
+
+    $("withdrawalMessage").textContent =
+      result.message ||
+      "Withdrawal status updated successfully.";
+
+    $("withdrawalMessage").style.color = "#16803C";
+
+    await Promise.all([
+      loadWithdrawals()
+    ]);
+
+  } catch (error) {
+    alert("Could not update withdrawal: " + error.message);
+
+    button.disabled = false;
+    button.textContent =
+      action === "paid"
+        ? "Mark as Paid"
+        : action === "approve"
+          ? "Approve"
+          : "Reject";
+  }
+});
+
+$("refreshWithdrawalsButton").addEventListener(
+  "click",
+  loadWithdrawals
+);
 
 // --------------------------------------------------
 // LOAD CUSTOMER ORDERS
