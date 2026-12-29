@@ -237,20 +237,57 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
   <section class="page" id="withdraw">
    <div class="card">
     <h3>Withdraw Funds</h3>
-    <p class="muted">Withdrawals are limited to eligible customer deposits.</p>
-
-    <div class="row-between">
-     <span>Withdrawable balance</span>
-     <strong id="withdrawPageBalance">GH₵0.00</strong>
-    </div>
+    <p class="muted">
+     Request a withdrawal of eligible deposited funds to your Mobile Money account.
+    </p>
 
     <div class="notice">
-     Withdrawals require manual administrator approval. Referral rewards, bonuses, promotional credits and refunds cannot be withdrawn.
+     <div class="row-between">
+      <span>Withdrawable balance</span>
+      <strong id="withdrawPageBalance">GH₵0.00</strong>
+     </div>
     </div>
 
-    <p class="muted" style="margin-top:15px">
-     Withdrawal requests are not enabled in this dashboard yet. No money will be deducted or transferred through this page.
-    </p>
+    <label for="withdrawAmount">Withdrawal Amount (GH₵)</label>
+    <input id="withdrawAmount" type="number"
+     min="0.01" step="0.01"
+     placeholder="Enter amount">
+
+    <label for="withdrawNetwork">Mobile Money Network</label>
+    <select id="withdrawNetwork">
+     <option value="">Select network</option>
+     <option value="MTN">MTN Mobile Money</option>
+     <option value="Telecel">Telecel Cash</option>
+     <option value="AT">AirtelTigo Money</option>
+    </select>
+
+    <label for="withdrawPhone">Mobile Money Number</label>
+    <input id="withdrawPhone" type="tel"
+     maxlength="10" inputmode="numeric"
+     placeholder="Example: 0241234567">
+
+    <button class="btn btn-primary full" id="withdrawButton">
+     Submit Withdrawal Request
+    </button>
+
+    <div id="withdrawMessage" class="status" aria-live="polite"></div>
+
+    <div class="notice">
+     Withdrawal requests require administrator approval. Funds are reserved when a request is submitted. Rejected requests are refunded to your withdrawable wallet balance.
+    </div>
+   </div>
+
+   <div class="card">
+    <div class="row-between">
+     <h3>My Withdrawal Requests</h3>
+     <button class="btn btn-light" id="refreshWithdrawals" type="button">
+      Refresh
+     </button>
+    </div>
+
+    <div id="withdrawalHistory" class="empty">
+     Loading withdrawal history...
+    </div>
    </div>
   </section>
 
@@ -404,7 +441,8 @@ async function loadAccount(){
   loadWallet(),
   loadServices(),
   loadOrders(),
-  loadTransactions()
+  loadTransactions(),
+  loadWithdrawals()
  ]);
 }
 
@@ -697,7 +735,6 @@ $("placeOrderButton").addEventListener(
 // CUSTOMER ORDER HISTORY
 // --------------------------------------------------
 
-
 async function loadOrders(){
  const container=$("allOrders");
 
@@ -873,6 +910,176 @@ $("depositButton").addEventListener("click",async()=>{
   $("depositButton").textContent="Continue to Payment";
  }
 });
+
+// --------------------------------------------------
+// CUSTOMER WITHDRAWALS
+// --------------------------------------------------
+
+async function loadWithdrawals(){
+ const container=$("withdrawalHistory");
+
+ container.textContent="Loading withdrawal history...";
+
+ try{
+  if(!currentSession?.access_token){
+   throw new Error("Please log in again.");
+  }
+
+  const response=await fetch("/api/withdrawals/my",{
+   method:"GET",
+   headers:{
+    "Authorization":"Bearer "+currentSession.access_token
+   }
+  });
+
+  const result=await response.json();
+
+  if(!response.ok || !result.success){
+   throw new Error(
+    result.message || "Unable to load withdrawal requests."
+   );
+  }
+
+  const requests=result.withdrawals || result.requests || [];
+
+  if(!requests.length){
+   container.innerHTML=
+    '<div class="empty">You have not made any withdrawal requests yet.</div>';
+   return;
+  }
+
+  container.innerHTML=requests.map(request=>`
+   <div class="list-item">
+    <div class="row-between">
+     <strong>${money(request.amount)}</strong>
+     <span class="pill">${escapeHTML(request.status || "pending")}</span>
+    </div>
+
+    <div class="muted">
+     ${escapeHTML(request.network || "")}
+     · ${escapeHTML(request.phone_number || "")}
+    </div>
+
+    <div class="muted">
+     ${request.created_at
+      ? new Date(request.created_at).toLocaleString()
+      : ""}
+    </div>
+
+    ${request.admin_note ? `
+     <div class="notice">
+      Admin note: ${escapeHTML(request.admin_note)}
+     </div>
+    ` : ""}
+   </div>
+  `).join("");
+
+ }catch(error){
+  console.error("Withdrawal history:",error);
+  container.textContent=error.message;
+ }
+}
+
+async function submitWithdrawal(){
+ const button=$("withdrawButton");
+ const message=$("withdrawMessage");
+
+ const amount=Number($("withdrawAmount").value);
+ const network=$("withdrawNetwork").value;
+ const phone=$("withdrawPhone").value.trim();
+
+ message.textContent="";
+
+ if(!currentSession?.access_token){
+  message.textContent="Please log in again.";
+  return;
+ }
+
+ if(!Number.isFinite(amount) || amount<=0 ||
+    Math.round(amount*100)!==amount*100){
+  message.textContent=
+   "Enter a valid amount with no more than two decimal places.";
+  return;
+ }
+
+ if(amount>Number(wallet?.withdrawable_balance || 0)){
+  message.textContent="Insufficient withdrawable balance.";
+  return;
+ }
+
+ if(!["MTN","Telecel","AT"].includes(network)){
+  message.textContent="Please select a valid network.";
+  return;
+ }
+
+ if(!/^\d{10}$/.test(phone)){
+  message.textContent="Enter a valid 10-digit Mobile Money number.";
+  return;
+ }
+
+ if(!confirm(
+  `Confirm withdrawal request?\n\nAmount: ${money(amount)}\nNetwork: ${network}\nNumber: ${phone}\n\nYour funds will be reserved while your request is pending.`
+ )){
+  return;
+ }
+
+ button.disabled=true;
+ button.textContent="Submitting...";
+ message.textContent="Submitting your request...";
+
+ try{
+  const response=await fetch("/api/withdrawals/create",{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "Authorization":"Bearer "+currentSession.access_token
+   },
+   body:JSON.stringify({
+    amount,
+    network,
+    phone_number:phone
+   })
+  });
+
+  const result=await response.json();
+
+  if(!response.ok || !result.success){
+   throw new Error(
+    result.message || "Unable to submit withdrawal request."
+   );
+  }
+
+  message.textContent=
+   "Withdrawal request submitted successfully!";
+
+  $("withdrawAmount").value="";
+  $("withdrawNetwork").value="";
+  $("withdrawPhone").value="";
+
+  await Promise.all([
+   loadWallet(),
+   loadTransactions(),
+   loadWithdrawals()
+  ]);
+
+ }catch(error){
+  console.error("Withdrawal submission:",error);
+  message.textContent=error.message;
+ }finally{
+  button.disabled=false;
+  button.textContent="Submit Withdrawal Request";
+ }
+}
+
+$("withdrawButton").addEventListener(
+ "click",
+ submitWithdrawal
+);
+
+$("refreshWithdrawals").addEventListener(
+ "click",
+ loadWithdrawals
+);
 
 // --------------------------------------------------
 // REFERRAL CODE
