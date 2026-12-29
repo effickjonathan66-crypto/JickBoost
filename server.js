@@ -355,9 +355,7 @@ app.get(
         ? {
             success: false,
             error: orderTest.error.message,
-            code: orderTest.error.code,
-            details: orderTest.error.details,
-            hint: orderTest.error.hint
+            code: orderTest.error.code
           }
         : {
             success: true,
@@ -378,6 +376,22 @@ app.get(
         : {
             success: true,
             message: "Wallet deposits table is accessible"
+          };
+
+      const withdrawalTest = await supabase
+        .from("withdrawal_requests")
+        .select("id")
+        .limit(1);
+
+      results.withdrawals = withdrawalTest.error
+        ? {
+            success: false,
+            error: withdrawalTest.error.message,
+            code: withdrawalTest.error.code
+          }
+        : {
+            success: true,
+            message: "Withdrawal requests table is accessible"
           };
 
       return res.json({
@@ -521,7 +535,6 @@ app.post(
     }
   }
 );
-
 
 // --------------------------------------------------
 // CUSTOMER: VIEW MY ORDERS
@@ -941,6 +954,302 @@ app.post(
 app.use(express.json({ limit: "100kb" }));
 
 // --------------------------------------------------
+// CUSTOMER: CREATE WITHDRAWAL REQUEST
+// --------------------------------------------------
+
+app.post(
+  "/api/withdrawals/create",
+  authenticateUser,
+  async (req, res) => {
+    try {
+      const amount = Number(req.body.amount);
+      const network = String(req.body.network || "").trim();
+      const phoneNumber = String(req.body.phone_number || "").trim();
+
+      const amountInCents = Math.round(amount * 100);
+
+      if (
+        !Number.isFinite(amount) ||
+        amount <= 0 ||
+        !Number.isSafeInteger(amountInCents) ||
+        Math.abs(amount * 100 - amountInCents) > 0.000001
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Enter a valid withdrawal amount"
+        });
+      }
+
+      if (!["MTN", "Telecel", "AT"].includes(network)) {
+        return res.status(400).json({
+          success: false,
+          message: "Please select a valid Mobile Money network"
+        });
+      }
+
+      if (!/^[0-9]{10}$/.test(phoneNumber)) {
+        return res.status(400).json({
+          success: false,
+          message: "Enter a valid 10-digit Ghana phone number"
+        });
+      }
+
+      const { data, error } = await req.supabase.rpc(
+        "create_jickboost_withdrawal",
+        {
+          p_user_id: req.user.id,
+          p_amount: amount,
+          p_network: network,
+          p_phone_number: phoneNumber
+        }
+      );
+
+      if (error) {
+        logSupabaseError("Withdrawal creation error:", error);
+
+        const knownErrors = [
+          "Enter a valid withdrawal amount",
+          "Please select a valid Mobile Money network",
+          "Enter a valid 10-digit Ghana phone number",
+          "Wallet not found",
+          "Insufficient withdrawable balance",
+          "Insufficient wallet balance"
+        ];
+
+        const matchedError = knownErrors.find(message =>
+          (error.message || "").includes(message)
+        );
+
+        return res.status(matchedError ? 400 : 500).json({
+          success: false,
+          message: matchedError || "Could not create withdrawal request"
+        });
+      }
+
+      if (!data || data.success !== true) {
+        return res.status(500).json({
+          success: false,
+          message: "Withdrawal request could not be completed"
+        });
+      }
+
+      return res.status(201).json({
+        success: true,
+        message: "Withdrawal request submitted successfully",
+        withdrawal: data
+      });
+
+    } catch (error) {
+      console.error("Withdrawal creation error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not submit withdrawal request"
+      });
+    }
+  }
+);
+
+// --------------------------------------------------
+// CUSTOMER: VIEW MY WITHDRAWAL REQUESTS
+// --------------------------------------------------
+
+app.get(
+  "/api/withdrawals/my",
+  authenticateUser,
+  async (req, res) => {
+    try {
+      const { data, error } = await req.supabase
+        .from("withdrawal_requests")
+        .select(`
+          id,
+          amount,
+          network,
+          phone_number,
+          status,
+          admin_note,
+          created_at,
+          updated_at
+        `)
+        .eq("user_id", req.user.id)
+        .order("created_at", { ascending: false })
+        .limit(100);
+
+      if (error) {
+        logSupabaseError("Customer withdrawals error:", error);
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not load your withdrawal requests"
+        });
+      }
+
+      return res.json({
+        success: true,
+        withdrawals: data || []
+      });
+
+    } catch (error) {
+      console.error("Customer withdrawals error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not load withdrawal requests"
+      });
+    }
+  }
+);
+
+// --------------------------------------------------
+// ADMIN: VIEW ALL WITHDRAWAL REQUESTS
+// --------------------------------------------------
+
+app.get(
+  "/api/admin/withdrawals",
+  authenticateUser,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const { data, error } = await req.supabase
+        .from("withdrawal_requests")
+        .select(`
+          id,
+          user_id,
+          amount,
+          network,
+          phone_number,
+          status,
+          admin_note,
+          created_at,
+          updated_at
+        `)
+        .order("created_at", { ascending: false })
+        .limit(200);
+
+      if (error) {
+        logSupabaseError("Admin withdrawals error:", error);
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not load withdrawal requests"
+        });
+      }
+
+      return res.json({
+        success: true,
+        withdrawals: data || []
+      });
+
+    } catch (error) {
+      console.error("Admin withdrawals error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not load withdrawal requests"
+      });
+    }
+  }
+);
+
+// --------------------------------------------------
+// ADMIN: UPDATE WITHDRAWAL STATUS
+// --------------------------------------------------
+
+app.patch(
+  "/api/admin/withdrawals/:id/status",
+  authenticateUser,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const id = req.params.id;
+      const status = String(req.body.status || "").trim();
+      const adminNote = String(req.body.admin_note || "").trim();
+
+      const uuidPattern =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+      const allowedStatuses = [
+        "approved",
+        "rejected",
+        "paid"
+      ];
+
+      if (!uuidPattern.test(id)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid withdrawal request ID"
+        });
+      }
+
+      if (!allowedStatuses.includes(status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid withdrawal status"
+        });
+      }
+
+      if (adminNote.length > 1000) {
+        return res.status(400).json({
+          success: false,
+          message: "Admin note is too long"
+        });
+      }
+
+      const { data, error } = await req.supabase.rpc(
+        "admin_update_jickboost_withdrawal",
+        {
+          p_request_id: id,
+          p_new_status: status,
+          p_admin_note: adminNote || null
+        }
+      );
+
+      if (error) {
+        logSupabaseError("Admin withdrawal update error:", error);
+
+        const knownErrors = [
+          "Invalid withdrawal status",
+          "Withdrawal request not found",
+          "This withdrawal has already been finalized",
+          "Approve the withdrawal before marking it paid",
+          "Only pending withdrawals can be approved"
+        ];
+
+        const matchedError = knownErrors.find(message =>
+          (error.message || "").includes(message)
+        );
+
+        return res.status(matchedError ? 400 : 500).json({
+          success: false,
+          message: matchedError || "Could not update withdrawal request"
+        });
+      }
+
+      if (!data || data.success !== true) {
+        return res.status(500).json({
+          success: false,
+          message: "Withdrawal status update was unsuccessful"
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: `Withdrawal ${status} successfully`,
+        withdrawal: data
+      });
+
+    } catch (error) {
+      console.error("Admin withdrawal update error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not update withdrawal request"
+      });
+    }
+  }
+);
+
+// --------------------------------------------------
 // CUSTOMER: CREATE ORDER USING WALLET
 // NUMERIC SERVICE ID SUPPORT
 // --------------------------------------------------
@@ -958,7 +1267,6 @@ app.post(
       const targetLink = String(req.body.target_link || "").trim();
       const quantity = Number(req.body.quantity);
 
-      // Service IDs are numeric, for example TikTok ID 2.
       if (
         !/^[1-9]\d*$/.test(serviceId) ||
         !Number.isSafeInteger(numericServiceId)
