@@ -157,7 +157,6 @@ async function authenticateUser(req, res, next) {
       });
     }
 
-    // Database operations use the privileged server-side client.
     req.user = data.user;
     req.supabase = getAdminSupabase();
 
@@ -327,7 +326,6 @@ app.get(
   async (req, res) => {
     try {
       const supabase = req.supabase;
-
       const results = {};
 
       const serviceTest = await supabase
@@ -892,6 +890,7 @@ app.use(express.json({ limit: "100kb" }));
 
 // --------------------------------------------------
 // CUSTOMER: CREATE ORDER USING WALLET
+// NUMERIC SERVICE ID SUPPORT
 // --------------------------------------------------
 
 app.post(
@@ -902,13 +901,16 @@ app.post(
       const userId = req.user.id;
 
       const serviceId = String(req.body.service_id || "").trim();
+      const numericServiceId = Number(serviceId);
+
       const targetLink = String(req.body.target_link || "").trim();
       const quantity = Number(req.body.quantity);
 
-      const uuidPattern =
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-      if (!uuidPattern.test(serviceId)) {
+      // Service IDs are numeric, for example TikTok ID 2.
+      if (
+        !/^[1-9]\d*$/.test(serviceId) ||
+        !Number.isSafeInteger(numericServiceId)
+      ) {
         return res.status(400).json({
           success: false,
           message: "Please select a valid service"
@@ -940,7 +942,7 @@ app.post(
         "create_jickboost_order",
         {
           p_user_id: userId,
-          p_service_id: serviceId,
+          p_service_id: numericServiceId,
           p_target_link: targetLink,
           p_quantity: quantity
         }
@@ -957,7 +959,8 @@ app.post(
           "Service is unavailable",
           "Wallet not found",
           "Please enter a valid username or link",
-          "Invalid quantity"
+          "Invalid quantity",
+          "Quantity is outside the allowed range"
         ];
 
         const matchedError = validationErrors.find(
