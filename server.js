@@ -13,38 +13,483 @@ const PORT = process.env.PORT || 3000;
 
 const BACHS_API_URL = "https://api.bachs.io";
 const MIN_DEPOSIT = 10;
+const ADMIN_EMAIL = "effickjonathan236@gmail.com";
+
+const ALLOWED_CATEGORIES = [
+  "TikTok",
+  "YouTube",
+  "Instagram",
+  "Facebook",
+  "Telegram",
+  "Other Services"
+];
 
 // --------------------------------------------------
-// SECURITY AND BASIC MIDDLEWARE
+// BASIC MIDDLEWARE
 // --------------------------------------------------
 
-app.use(
-  helmet({
-    contentSecurityPolicy: false
-  })
-);
+app.disable("x-powered-by");
+
+app.use(helmet({
+  contentSecurityPolicy: false
+}));
 
 app.use(cors());
 
 // --------------------------------------------------
-// SUPABASE SERVER CONNECTION
+// SUPABASE SERVICE-ROLE CONNECTION
 // --------------------------------------------------
 
 function getSupabase() {
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (!supabaseUrl || !serviceKey) {
+  if (!url || !key) {
     throw new Error("Supabase environment variables are missing");
   }
 
-  return createClient(supabaseUrl, serviceKey, {
+  return createClient(url, key, {
     auth: {
       autoRefreshToken: false,
       persistSession: false
     }
   });
 }
+
+// --------------------------------------------------
+// AUTHENTICATE CUSTOMER
+// --------------------------------------------------
+
+async function authenticateUser(req, res, next) {
+  try {
+    const authorization = req.headers.authorization || "";
+
+    if (!authorization.startsWith("Bearer ")) {
+      return res.status(401).json({
+        success: false,
+        message: "Please log in"
+      });
+    }
+
+    const token = authorization.slice(7);
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: "Login token is missing"
+      });
+    }
+
+    const supabase = getSupabase();
+
+    const { data, error } = await supabase.auth.getUser(token);
+
+    if (error || !data.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Your login session is invalid or expired"
+      });
+    }
+
+    req.user = data.user;
+    req.supabase = supabase;
+
+    next();
+
+  } catch (error) {
+    console.error("Authentication error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Authentication failed"
+    });
+  }
+}
+
+// --------------------------------------------------
+// VERIFY ADMINISTRATOR
+// --------------------------------------------------
+
+function requireAdmin(req, res, next) {
+  const email = (req.user.email || "").toLowerCase();
+
+  if (email !== ADMIN_EMAIL.toLowerCase()) {
+    return res.status(403).json({
+      success: false,
+      message: "Administrator access required"
+    });
+  }
+
+  next();
+}
+
+// --------------------------------------------------
+// VALIDATE SERVICE DATA
+// --------------------------------------------------
+
+function buildServicePayload(body, partial = false) {
+  const payload = {};
+
+  if (!partial || body.name !== undefined) {
+    if (typeof body.name !== "string" || !body.name.trim()) {
+      throw new Error("A valid service name is required");
+    }
+
+    payload.name = body.name.trim().slice(0, 120);
+  }
+
+  if (!partial || body.category !== undefined) {
+    if (!ALLOWED_CATEGORIES.includes(body.category)) {
+      throw new Error("Please select a valid service category");
+    }
+
+    payload.category = body.category;
+  }
+
+  if (!partial || body.description !== undefined) {
+    if (
+      body.description !== undefined &&
+      typeof body.description !== "string"
+    ) {
+      throw new Error("Invalid service description");
+    }
+
+    payload.description = String(body.description || "").trim().slice(0, 2000);
+  }
+
+  if (!partial || body.price_per_1000 !== undefined) {
+    const price = Number(body.price_per_1000);
+
+    if (!Number.isFinite(price) || price <= 0 || price > 1000000) {
+      throw new Error("Enter a valid selling price");
+    }
+
+    payload.price_per_1000 = price;
+  }
+
+  if (!partial || body.min_quantity !== undefined) {
+    const minimum = Number(body.min_quantity);
+
+    if (!Number.isSafeInteger(minimum) || minimum < 1) {
+      throw new Error("Minimum quantity must be a positive whole number");
+    }
+
+    payload.min_quantity = minimum;
+  }
+
+  if (!partial || body.max_quantity !== undefined) {
+    const maximum = Number(body.max_quantity);
+
+    if (!Number.isSafeInteger(maximum) || maximum < 1) {
+      throw new Error("Maximum quantity must be a positive whole number");
+    }
+
+    payload.max_quantity = maximum;
+  }
+
+  if (!partial || body.active !== undefined) {
+    if (typeof body.active !== "boolean") {
+      throw new Error("Service active status must be true or false");
+    }
+
+    payload.active = body.active;
+  }
+
+  const minimum = payload.min_quantity;
+  const maximum = payload.max_quantity;
+
+  if (
+    minimum !== undefined &&
+    maximum !== undefined &&
+    maximum < minimum
+  ) {
+    throw new Error("Maximum quantity cannot be less than minimum quantity");
+  }
+
+  return payload;
+}
+
+// --------------------------------------------------
+// AUTHENTICATION STATUS
+// --------------------------------------------------
+
+app.get(
+  "/api/auth/me",
+  authenticateUser,
+  (req, res) => {
+    res.json({
+      success: true,
+      user: {
+        id: req.user.id,
+        email: req.user.email,
+        name: req.user.user_metadata?.full_name || ""
+      },
+      isAdmin:
+        (req.user.email || "").toLowerCase() ===
+        ADMIN_EMAIL.toLowerCase()
+    });
+  }
+);
+
+// --------------------------------------------------
+// ADMIN ACCESS CHECK
+// --------------------------------------------------
+
+app.get(
+  "/api/admin/check",
+  authenticateUser,
+  requireAdmin,
+  (req, res) => {
+    res.json({
+      success: true,
+      message: "Administrator access verified"
+    });
+  }
+);
+
+// --------------------------------------------------
+// CUSTOMER SERVICE CATALOGUE
+// --------------------------------------------------
+
+app.get("/api/services", async (req, res) => {
+  try {
+    const supabase = getSupabase();
+
+    const { data, error } = await supabase
+      .from("jickboost_services")
+      .select("*")
+      .eq("active", true)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Service catalogue error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not load services"
+      });
+    }
+
+    res.json({
+      success: true,
+      services: data || []
+    });
+
+  } catch (error) {
+    console.error("Services error:", error.message);
+
+    res.status(500).json({
+      success: false,
+      message: "Could not load services"
+    });
+  }
+});
+
+// --------------------------------------------------
+// ADMIN: LIST ALL SERVICES
+// --------------------------------------------------
+
+app.get(
+  "/api/admin/services",
+  authenticateUser,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const { data, error } = await req.supabase
+        .from("jickboost_services")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        console.error("Admin services error:", error.message);
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not load service catalogue"
+        });
+      }
+
+      res.json({
+        success: true,
+        services: data || []
+      });
+
+    } catch (error) {
+      console.error("Admin service list error:", error.message);
+
+      res.status(500).json({
+        success: false,
+        message: "Could not load services"
+      });
+    }
+  }
+);
+
+// --------------------------------------------------
+// ADMIN: CREATE SERVICE
+// --------------------------------------------------
+
+app.post(
+  "/api/admin/services",
+  authenticateUser,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const payload = buildServicePayload(req.body);
+
+      const { data, error } = await req.supabase
+        .from("jickboost_services")
+        .insert(payload)
+        .select("*")
+        .single();
+
+      if (error) {
+        console.error("Create service error:", error.message);
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not create service"
+        });
+      }
+
+      res.status(201).json({
+        success: true,
+        message: "Service created successfully",
+        service: data
+      });
+
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
+  }
+);
+
+// --------------------------------------------------
+// ADMIN: UPDATE SERVICE
+// --------------------------------------------------
+
+app.patch(
+  "/api/admin/services/:id",
+  authenticateUser,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const id = req.params.id;
+
+      if (!id || id.length > 100) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid service ID"
+        });
+      }
+
+      const payload = buildServicePayload(req.body, true);
+
+      if (!Object.keys(payload).length) {
+        return res.status(400).json({
+          success: false,
+          message: "No service changes supplied"
+        });
+      }
+
+      const { data, error } = await req.supabase
+        .from("jickboost_services")
+        .update(payload)
+        .eq("id", id)
+        .select("*")
+        .maybeSingle();
+
+      if (error) {
+        console.error("Update service error:", error.message);
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not update service"
+        });
+      }
+
+      if (!data) {
+        return res.status(404).json({
+          success: false,
+          message: "Service not found"
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Service updated successfully",
+        service: data
+      });
+
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
+  }
+);
+
+// --------------------------------------------------
+// ADMIN: DELETE SERVICE
+// --------------------------------------------------
+
+app.delete(
+  "/api/admin/services/:id",
+  authenticateUser,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const id = req.params.id;
+
+      if (!id || id.length > 100) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid service ID"
+        });
+      }
+
+      const { data, error } = await req.supabase
+        .from("jickboost_services")
+        .delete()
+        .eq("id", id)
+        .select("id")
+        .maybeSingle();
+
+      if (error) {
+        console.error("Delete service error:", error.message);
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not delete service"
+        });
+      }
+
+      if (!data) {
+        return res.status(404).json({
+          success: false,
+          message: "Service not found"
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Service deleted successfully"
+      });
+
+    } catch (error) {
+      console.error("Delete service error:", error.message);
+
+      res.status(500).json({
+        success: false,
+        message: "Could not delete service"
+      });
+    }
+  }
+);
 
 // --------------------------------------------------
 // VERIFY BACHS WEBHOOK SIGNATURE
@@ -62,50 +507,35 @@ function verifyBachsSignature(rawBody, headers, secret) {
     const parts = v2.split(",");
 
     const timestampPart = parts.find(
-      p => p.trim().startsWith("t=")
+      part => part.trim().startsWith("t=")
     );
 
-    if (!timestampPart) {
-      console.error("Bachs signature: timestamp missing");
-      return false;
-    }
+    if (!timestampPart) return false;
 
     timestamp = timestampPart.trim().slice(2);
 
     signatures = parts
-      .map(p => p.trim())
-      .filter(p => p.startsWith("v1="))
-      .map(p => p.slice(3));
+      .map(part => part.trim())
+      .filter(part => part.startsWith("v1="))
+      .map(part => part.slice(3));
 
   } else if (oldSignature && timestampHeader) {
     timestamp = timestampHeader;
     signatures = [oldSignature];
 
   } else {
-    console.error("Bachs signature: required headers missing");
     return false;
   }
 
   const timestampNumber = Number(timestamp);
 
-  if (!Number.isInteger(timestampNumber)) {
-    console.error("Bachs signature: invalid timestamp");
-    return false;
-  }
+  if (!Number.isInteger(timestampNumber)) return false;
 
   const ageSeconds = Math.abs(
     Date.now() / 1000 - timestampNumber
   );
 
-  if (ageSeconds > 300) {
-    console.error(
-      "Bachs signature: timestamp outside five-minute window. Age:",
-      Math.round(ageSeconds),
-      "seconds"
-    );
-
-    return false;
-  }
+  if (ageSeconds > 300) return false;
 
   const expected = crypto
     .createHmac("sha256", secret)
@@ -115,31 +545,20 @@ function verifyBachsSignature(rawBody, headers, secret) {
 
   const expectedBuffer = Buffer.from(expected, "hex");
 
-  const valid = signatures.some(signature => {
-    if (!/^[a-f0-9]{64}$/i.test(signature)) {
-      return false;
-    }
+  return signatures.some(signature => {
+    if (!/^[a-f0-9]{64}$/i.test(signature)) return false;
 
     const receivedBuffer = Buffer.from(signature, "hex");
 
     return (
       receivedBuffer.length === expectedBuffer.length &&
-      crypto.timingSafeEqual(
-        expectedBuffer,
-        receivedBuffer
-      )
+      crypto.timingSafeEqual(expectedBuffer, receivedBuffer)
     );
   });
-
-  if (!valid) {
-    console.error("Bachs signature: HMAC verification failed");
-  }
-
-  return valid;
 }
 
 // --------------------------------------------------
-// WEBHOOK HEALTH CHECK
+// BACHS WEBHOOK HEALTH CHECK
 // --------------------------------------------------
 
 app.get("/api/webhooks/bachs", (req, res) => {
@@ -151,7 +570,7 @@ app.get("/api/webhooks/bachs", (req, res) => {
 
 // --------------------------------------------------
 // BACHS WEBHOOK
-// IMPORTANT: RAW BODY MUST BE READ BEFORE JSON
+// RAW BODY MUST BE READ BEFORE JSON MIDDLEWARE
 // --------------------------------------------------
 
 app.post(
@@ -177,14 +596,13 @@ app.post(
         });
       }
 
-      // Verify signature before trusting webhook data.
-      const signatureValid = verifyBachsSignature(
+      const valid = verifyBachsSignature(
         req.body,
         req.headers,
         webhookSecret
       );
 
-      if (!signatureValid) {
+      if (!valid) {
         return res.status(400).json({
           success: false,
           message: "Invalid webhook signature"
@@ -195,7 +613,7 @@ app.post(
 
       try {
         event = JSON.parse(req.body.toString("utf8"));
-      } catch (error) {
+      } catch {
         return res.status(400).json({
           success: false,
           message: "Invalid webhook JSON"
@@ -215,8 +633,6 @@ app.post(
 
       console.log("Bachs webhook received:", eventType, eventId);
 
-      // Only checkout.completed is used to credit deposits.
-      // collection.succeeded is acknowledged but not credited.
       if (eventType !== "checkout.completed") {
         return res.status(200).json({
           success: true,
@@ -261,8 +677,6 @@ app.post(
         amount < MIN_DEPOSIT ||
         currency !== "GHS"
       ) {
-        console.error("Bachs webhook: required payment data missing");
-
         return res.status(400).json({
           success: false,
           message: "Invalid payment information"
@@ -271,9 +685,6 @@ app.post(
 
       const supabase = getSupabase();
 
-      // Process payment atomically in Supabase.
-      // The database function validates the pending deposit,
-      // prevents duplicate credits, and updates the wallet.
       const { data: result, error } = await supabase.rpc(
         "process_bachs_deposit",
         {
@@ -320,213 +731,174 @@ app.post(
 // JSON MIDDLEWARE FOR NORMAL API ROUTES
 // --------------------------------------------------
 
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
 
 // --------------------------------------------------
 // CREATE WALLET DEPOSIT AND BACHS CHECKOUT
 // --------------------------------------------------
 
-app.post("/api/deposits/create", async (req, res) => {
-  try {
-    const apiKey = process.env.BACHS_API_KEY;
-
-    if (!apiKey || !apiKey.startsWith("sk_live_")) {
-      return res.status(500).json({
-        success: false,
-        message: "Bachs live payment configuration is missing"
-      });
-    }
-
-    const authorization = req.headers.authorization || "";
-
-    if (!authorization.startsWith("Bearer ")) {
-      return res.status(401).json({
-        success: false,
-        message: "Please log in to continue"
-      });
-    }
-
-    const accessToken = authorization.slice(7);
-
-    const supabase = getSupabase();
-
-    // Verify the customer's Supabase session.
-    const { data: authData, error: authError } =
-      await supabase.auth.getUser(accessToken);
-
-    if (authError || !authData.user) {
-      return res.status(401).json({
-        success: false,
-        message: "Your login session is invalid or expired"
-      });
-    }
-
-    const user = authData.user;
-
-    if (!user.email) {
-      return res.status(400).json({
-        success: false,
-        message: "Your account needs a verified email address"
-      });
-    }
-
-    const amount = Number(req.body.amount);
-
-    if (
-      !Number.isFinite(amount) ||
-      amount < MIN_DEPOSIT ||
-      Math.round(amount * 100) !== amount * 100
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Minimum deposit is GHS 10.00"
-      });
-    }
-
-    const formattedAmount = amount.toFixed(2);
-
-    const reference =
-      "JBDEP_" + crypto.randomUUID();
-
-    const appUrl = (
-      process.env.PUBLIC_APP_URL ||
-      "https://jickboost.onrender.com"
-    ).replace(/\/+$/, "");
-
-    // Save a pending deposit before creating checkout.
-    const { error: insertError } = await supabase
-      .from("wallet_deposits")
-      .insert({
-        user_id: user.id,
-        reference,
-        amount: formattedAmount,
-        currency: "GHS",
-        status: "pending"
-      });
-
-    if (insertError) {
-      console.error(
-        "Could not create pending deposit:",
-        insertError.message
-      );
-
-      return res.status(500).json({
-        success: false,
-        message: "Could not create deposit record"
-      });
-    }
-
-    const checkoutPayload = {
-      pricing: {
-        currency: "GHS",
-        amount: formattedAmount
-      },
-
-      customer: {
-        email: user.email
-      },
-
-      success_url: `${appUrl}/dashboard.html?deposit=success`,
-      cancel_url: `${appUrl}/dashboard.html?deposit=cancelled`,
-
-      metadata: {
-        deposit_reference: reference,
-        user_id: user.id
-      }
-    };
-
-    const bachsResponse = await fetch(
-      `${BACHS_API_URL}/v1/checkout-sessions`,
-      {
-        method: "POST",
-
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json"
-        },
-
-        body: JSON.stringify(checkoutPayload)
-      }
-    );
-
-    const responseText = await bachsResponse.text();
-
-    let bachsResult;
-
+app.post(
+  "/api/deposits/create",
+  authenticateUser,
+  async (req, res) => {
     try {
-      bachsResult = JSON.parse(responseText);
-    } catch {
-      bachsResult = {};
-    }
+      const apiKey = process.env.BACHS_API_KEY;
 
-    if (!bachsResponse.ok) {
-      console.error(
-        "Bachs checkout creation failed:",
-        bachsResponse.status,
-        responseText
+      if (!apiKey || !apiKey.startsWith("sk_live_")) {
+        return res.status(500).json({
+          success: false,
+          message: "Bachs live payment configuration is missing"
+        });
+      }
+
+      const user = req.user;
+
+      if (!user.email) {
+        return res.status(400).json({
+          success: false,
+          message: "Your account needs an email address"
+        });
+      }
+
+      const amount = Number(req.body.amount);
+      const amountInCents = Math.round(amount * 100);
+
+      if (
+        !Number.isFinite(amount) ||
+        amount < MIN_DEPOSIT ||
+        !Number.isSafeInteger(amountInCents) ||
+        Math.abs(amount * 100 - amountInCents) > 0.000001
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Minimum deposit is GHS 10.00"
+        });
+      }
+
+      const formattedAmount = (amountInCents / 100).toFixed(2);
+      const reference = "JBDEP_" + crypto.randomUUID();
+
+      const appUrl = (
+        process.env.PUBLIC_APP_URL ||
+        "https://jickboost.onrender.com"
+      ).replace(/\/+$/, "");
+
+      const { error: insertError } = await req.supabase
+        .from("wallet_deposits")
+        .insert({
+          user_id: user.id,
+          reference,
+          amount: formattedAmount,
+          currency: "GHS",
+          status: "pending"
+        });
+
+      if (insertError) {
+        console.error("Pending deposit error:", insertError.message);
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not create deposit record"
+        });
+      }
+
+      const checkoutPayload = {
+        pricing: {
+          currency: "GHS",
+          amount: formattedAmount
+        },
+        customer: {
+          email: user.email
+        },
+        success_url: `${appUrl}/dashboard.html?deposit=success`,
+        cancel_url: `${appUrl}/dashboard.html?deposit=cancelled`,
+        metadata: {
+          deposit_reference: reference,
+          user_id: user.id
+        }
+      };
+
+      const bachsResponse = await fetch(
+        `${BACHS_API_URL}/v1/checkout-sessions`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(checkoutPayload)
+        }
       );
 
-      return res.status(502).json({
-        success: false,
-        message: "Could not start payment checkout"
+      const responseText = await bachsResponse.text();
+
+      let bachsResult;
+
+      try {
+        bachsResult = JSON.parse(responseText);
+      } catch {
+        bachsResult = {};
+      }
+
+      if (!bachsResponse.ok) {
+        console.error(
+          "Bachs checkout error:",
+          bachsResponse.status,
+          responseText
+        );
+
+        return res.status(502).json({
+          success: false,
+          message: "Could not start payment checkout"
+        });
+      }
+
+      const checkout = bachsResult.data || bachsResult;
+
+      const checkoutId = checkout.checkout_id || checkout.id;
+      const checkoutUrl = checkout.checkout_url || checkout.url;
+
+      if (!checkoutId || !checkoutUrl) {
+        return res.status(502).json({
+          success: false,
+          message: "Payment provider returned an invalid checkout"
+        });
+      }
+
+      const { error: updateError } = await req.supabase
+        .from("wallet_deposits")
+        .update({
+          checkout_id: checkoutId
+        })
+        .eq("reference", reference)
+        .eq("user_id", user.id);
+
+      if (updateError) {
+        console.error("Checkout ID update error:", updateError.message);
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not save checkout information"
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Checkout created",
+        reference,
+        checkout_url: checkoutUrl
       });
-    }
 
-    const checkout =
-      bachsResult.data || bachsResult;
-
-    const checkoutId =
-      checkout.checkout_id || checkout.id;
-
-    const checkoutUrl =
-      checkout.checkout_url || checkout.url;
-
-    if (!checkoutId || !checkoutUrl) {
-      console.error("Bachs checkout response is incomplete");
-
-      return res.status(502).json({
-        success: false,
-        message: "Payment provider returned an invalid checkout"
-      });
-    }
-
-    // Save the checkout ID against the pending deposit.
-    const { error: updateError } = await supabase
-      .from("wallet_deposits")
-      .update({
-        checkout_id: checkoutId
-      })
-      .eq("reference", reference)
-      .eq("user_id", user.id);
-
-    if (updateError) {
-      console.error(
-        "Could not save checkout ID:",
-        updateError.message
-      );
+    } catch (error) {
+      console.error("Deposit creation error:", error.message);
 
       return res.status(500).json({
         success: false,
-        message: "Could not save checkout information"
+        message: "Could not create deposit"
       });
     }
-
-    return res.status(200).json({
-      success: true,
-      message: "Checkout created",
-      reference,
-      checkout_url: checkoutUrl
-    });
-
-  } catch (error) {
-    console.error("Deposit creation error:", error.message);
-
-    return res.status(500).json({
-      success: false,
-      message: "Could not create deposit"
-    });
   }
-});
+);
 
 // --------------------------------------------------
 // API HEALTH CHECK
@@ -568,7 +940,10 @@ app.use("/api", (req, res) => {
 
 app.use(express.static(path.join(__dirname, "public")));
 
-// Website fallback.
+// --------------------------------------------------
+// WEBSITE FALLBACK
+// --------------------------------------------------
+
 app.use((req, res, next) => {
   if (req.method !== "GET") {
     return next();
@@ -577,9 +952,7 @@ app.use((req, res, next) => {
   res.sendFile(
     path.join(__dirname, "public", "index.html"),
     error => {
-      if (error) {
-        next(error);
-      }
+      if (error) next(error);
     }
   );
 });
