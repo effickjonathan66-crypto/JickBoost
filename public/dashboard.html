@@ -697,55 +697,82 @@ $("placeOrderButton").addEventListener(
 // CUSTOMER ORDER HISTORY
 // --------------------------------------------------
 
+
 async function loadOrders(){
  const container=$("allOrders");
 
- const {data,error}=await db
-  .from("orders")
-  .select("id,service_name,platform,target_link,quantity,amount,payment_status,order_status,created_at")
-  .eq("user_id",currentUser.id)
-  .order("created_at",{ascending:false})
-  .limit(50);
+ container.textContent="Loading your orders...";
+ $("recentOrders").textContent="Loading recent orders...";
 
- if(error){
-  console.error("Orders:",error.message);
-  container.textContent="Unable to load orders.";
-  $("recentOrders").textContent="Unable to load recent orders.";
-  return;
+ try{
+  if(!currentSession?.access_token){
+   throw new Error("Please log in again.");
+  }
+
+  const response=await fetch("/api/orders/my",{
+   method:"GET",
+   headers:{
+    "Authorization":"Bearer "+currentSession.access_token
+   }
+  });
+
+  const result=await response.json();
+
+  if(!response.ok || !result.success){
+   throw new Error(result.message || "Unable to load orders.");
+  }
+
+  const orders=result.orders || [];
+
+  if(!orders.length){
+   container.innerHTML='<div class="empty">You have no orders yet.</div>';
+   $("recentOrders").innerHTML='<div class="empty">No orders yet.</div>';
+   return;
+  }
+
+  const render=order=>`
+   <div class="list-item">
+    <div class="row-between">
+     <strong>${escapeHTML(order.service_name || "Service order")}</strong>
+     <span class="pill">
+      ${escapeHTML(order.order_status || order.payment_status || "Pending")}
+     </span>
+    </div>
+
+    <div class="muted">
+     ${escapeHTML(order.platform || "")}
+     · Quantity: ${Number(order.quantity || 0).toLocaleString()}
+    </div>
+
+    <div class="muted">
+     Target: ${escapeHTML(order.target_link || "Not recorded")}
+    </div>
+
+    <div style="margin-top:5px">
+     ${money(order.amount)}
+    </div>
+
+    <div class="muted">
+     ${order.created_at
+       ? new Date(order.created_at).toLocaleString()
+       : ""}
+    </div>
+   </div>
+  `;
+
+  container.innerHTML=orders.map(render).join("");
+
+  $("recentOrders").innerHTML=
+   orders.slice(0,3).map(render).join("");
+
+ }catch(error){
+  console.error("My orders error:",error);
+
+  container.textContent="Unable to load orders: "+error.message;
+
+  $("recentOrders").textContent=
+   "Unable to load recent orders.";
  }
-
- if(!data || !data.length){
-  container.innerHTML='<div class="empty">You have no orders yet.</div>';
-  $("recentOrders").innerHTML='<div class="empty">No orders yet.</div>';
-  return;
- }
-
- const render=order=>`
-  <div class="list-item">
-   <div class="row-between">
-    <strong>${escapeHTML(order.service_name || "Service order")}</strong>
-    <span class="pill">${escapeHTML(order.order_status || order.payment_status || "Pending")}</span>
-   </div>
-
-   <div class="muted">
-    ${escapeHTML(order.platform || "")}
-    · Quantity: ${Number(order.quantity || 0).toLocaleString()}
-   </div>
-
-   <div class="muted">
-    Target: ${escapeHTML(order.target_link || "Not recorded")}
-   </div>
-
-   <div style="margin-top:5px">${money(order.amount)}</div>
-
-   <div class="muted">
-    ${new Date(order.created_at).toLocaleString()}
-   </div>
-  </div>
- `;
-
- container.innerHTML=data.map(render).join("");
- $("recentOrders").innerHTML=data.slice(0,3).map(render).join("");
 }
 
 // --------------------------------------------------
