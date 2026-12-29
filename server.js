@@ -36,6 +36,15 @@ app.use(helmet({
 
 app.use(cors());
 
+// IMPORTANT:
+// Parse JSON BEFORE API routes.
+// Skip the Bachs webhook so its raw body remains available
+// for signature verification.
+app.use(express.json({
+  limit: "100kb",
+  type: req => req.path !== "/api/webhooks/bachs"
+}));
+
 // --------------------------------------------------
 // SUPABASE CLIENTS
 // --------------------------------------------------
@@ -50,7 +59,6 @@ function getSupabaseUrl() {
   return url;
 }
 
-// Used only to verify customer login tokens.
 function getAuthSupabase() {
   const url = getSupabaseUrl();
   const key = process.env.SUPABASE_ANON_KEY;
@@ -67,7 +75,6 @@ function getAuthSupabase() {
   });
 }
 
-// Used for privileged server-side database operations.
 function getAdminSupabase() {
   const url = getSupabaseUrl();
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -84,7 +91,6 @@ function getAdminSupabase() {
   });
 }
 
-// Never log the actual keys.
 function getDatabaseKeyType() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
@@ -193,7 +199,11 @@ function requireAdmin(req, res, next) {
 // VALIDATE SERVICE DATA
 // --------------------------------------------------
 
-function buildServicePayload(body, partial = false) {
+function buildServicePayload(body = {}, partial = false) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new Error("Invalid service information");
+  }
+
   const payload = {};
 
   if (!partial || body.name !== undefined) {
@@ -281,39 +291,30 @@ function buildServicePayload(body, partial = false) {
 // AUTHENTICATION STATUS
 // --------------------------------------------------
 
-app.get(
-  "/api/auth/me",
-  authenticateUser,
-  (req, res) => {
-    res.json({
-      success: true,
-      user: {
-        id: req.user.id,
-        email: req.user.email,
-        name: req.user.user_metadata?.full_name || ""
-      },
-      isAdmin:
-        (req.user.email || "").toLowerCase() ===
-        ADMIN_EMAIL.toLowerCase()
-    });
-  }
-);
+app.get("/api/auth/me", authenticateUser, (req, res) => {
+  res.json({
+    success: true,
+    user: {
+      id: req.user.id,
+      email: req.user.email,
+      name: req.user.user_metadata?.full_name || ""
+    },
+    isAdmin:
+      (req.user.email || "").toLowerCase() ===
+      ADMIN_EMAIL.toLowerCase()
+  });
+});
 
 // --------------------------------------------------
 // ADMIN ACCESS CHECK
 // --------------------------------------------------
 
-app.get(
-  "/api/admin/check",
-  authenticateUser,
-  requireAdmin,
-  (req, res) => {
-    res.json({
-      success: true,
-      message: "Administrator access verified"
-    });
-  }
-);
+app.get("/api/admin/check", authenticateUser, requireAdmin, (req, res) => {
+  res.json({
+    success: true,
+    message: "Administrator access verified"
+  });
+});
 
 // --------------------------------------------------
 // ADMIN: DATABASE DIAGNOSTICS
@@ -328,71 +329,32 @@ app.get(
       const supabase = req.supabase;
       const results = {};
 
-      const serviceTest = await supabase
-        .from("jickboost_services")
-        .select("id")
-        .limit(1);
+      const tables = [
+        ["services", "jickboost_services"],
+        ["orders", "orders"],
+        ["wallet_deposits", "wallet_deposits"],
+        ["withdrawals", "withdrawal_requests"]
+      ];
 
-      results.services = serviceTest.error
-        ? {
-            success: false,
-            error: serviceTest.error.message,
-            code: serviceTest.error.code,
-            details: serviceTest.error.details,
-            hint: serviceTest.error.hint
-          }
-        : {
-            success: true,
-            message: "Service table is accessible"
-          };
+      for (const [label, table] of tables) {
+        const { error } = await supabase
+          .from(table)
+          .select("id")
+          .limit(1);
 
-      const orderTest = await supabase
-        .from("orders")
-        .select("id")
-        .limit(1);
-
-      results.orders = orderTest.error
-        ? {
-            success: false,
-            error: orderTest.error.message,
-            code: orderTest.error.code
-          }
-        : {
-            success: true,
-            message: "Orders table is accessible"
-          };
-
-      const walletTest = await supabase
-        .from("wallet_deposits")
-        .select("id")
-        .limit(1);
-
-      results.wallet_deposits = walletTest.error
-        ? {
-            success: false,
-            error: walletTest.error.message,
-            code: walletTest.error.code
-          }
-        : {
-            success: true,
-            message: "Wallet deposits table is accessible"
-          };
-
-      const withdrawalTest = await supabase
-        .from("withdrawal_requests")
-        .select("id")
-        .limit(1);
-
-      results.withdrawals = withdrawalTest.error
-        ? {
-            success: false,
-            error: withdrawalTest.error.message,
-            code: withdrawalTest.error.code
-          }
-        : {
-            success: true,
-            message: "Withdrawal requests table is accessible"
-          };
+        results[label] = error
+          ? {
+              success: false,
+              error: error.message,
+              code: error.code,
+              details: error.details,
+              hint: error.hint
+            }
+          : {
+              success: true,
+              message: `${table} is accessible`
+            };
+      }
 
       return res.json({
         success: true,
@@ -790,7 +752,7 @@ app.get("/api/webhooks/bachs", (req, res) => {
 
 // --------------------------------------------------
 // BACHS WEBHOOK
-// RAW BODY MUST BE READ BEFORE JSON MIDDLEWARE
+// RAW BODY IS PRESERVED BY THE GLOBAL JSON MIDDLEWARE
 // --------------------------------------------------
 
 app.post(
@@ -948,12 +910,6 @@ app.post(
 );
 
 // --------------------------------------------------
-// JSON MIDDLEWARE FOR NORMAL API ROUTES
-// --------------------------------------------------
-
-app.use(express.json({ limit: "100kb" }));
-
-// --------------------------------------------------
 // CUSTOMER: CREATE WITHDRAWAL REQUEST
 // --------------------------------------------------
 
@@ -962,9 +918,9 @@ app.post(
   authenticateUser,
   async (req, res) => {
     try {
-      const amount = Number(req.body.amount);
-      const network = String(req.body.network || "").trim();
-      const phoneNumber = String(req.body.phone_number || "").trim();
+      const amount = Number(req.body?.amount);
+      const network = String(req.body?.network || "").trim();
+      const phoneNumber = String(req.body?.phone_number || "").trim();
 
       const amountInCents = Math.round(amount * 100);
 
@@ -1155,7 +1111,6 @@ app.get(
 // ADMIN: UPDATE WITHDRAWAL STATUS
 // --------------------------------------------------
 
-
 app.patch(
   "/api/admin/withdrawals/:id/status",
   authenticateUser,
@@ -1163,10 +1118,10 @@ app.patch(
   async (req, res) => {
     try {
       const id = req.params.id;
-      const status = String(req.body.status || "").trim();
-      const adminNote = String(req.body.admin_note || "").trim();
+      const status = String(req.body?.status || "").trim();
+      const adminNote = String(req.body?.admin_note || "").trim();
       const paymentReference = String(
-        req.body.payment_reference || ""
+        req.body?.payment_reference || ""
       ).trim();
 
       const uuidPattern =
@@ -1240,8 +1195,7 @@ app.patch(
 
         return res.status(matchedError ? 400 : 500).json({
           success: false,
-          message: matchedError ||
-            "Could not update withdrawal request"
+          message: matchedError || "Could not update withdrawal request"
         });
       }
 
@@ -1261,10 +1215,7 @@ app.patch(
       });
 
     } catch (error) {
-      console.error(
-        "Admin withdrawal update error:",
-        error.message
-      );
+      console.error("Admin withdrawal update error:", error.message);
 
       return res.status(500).json({
         success: false,
@@ -1276,7 +1227,6 @@ app.patch(
 
 // --------------------------------------------------
 // CUSTOMER: CREATE ORDER USING WALLET
-// NUMERIC SERVICE ID SUPPORT
 // --------------------------------------------------
 
 app.post(
@@ -1286,11 +1236,11 @@ app.post(
     try {
       const userId = req.user.id;
 
-      const serviceId = String(req.body.service_id || "").trim();
+      const serviceId = String(req.body?.service_id || "").trim();
       const numericServiceId = Number(serviceId);
 
-      const targetLink = String(req.body.target_link || "").trim();
-      const quantity = Number(req.body.quantity);
+      const targetLink = String(req.body?.target_link || "").trim();
+      const quantity = Number(req.body?.quantity);
 
       if (
         !/^[1-9]\d*$/.test(serviceId) ||
@@ -1313,10 +1263,7 @@ app.post(
         });
       }
 
-      if (
-        !Number.isSafeInteger(quantity) ||
-        quantity < 1
-      ) {
+      if (!Number.isSafeInteger(quantity) || quantity < 1) {
         return res.status(400).json({
           success: false,
           message: "Please enter a valid quantity"
@@ -1545,7 +1492,7 @@ app.post(
         });
       }
 
-      const amount = Number(req.body.amount);
+      const amount = Number(req.body?.amount);
       const amountInCents = Math.round(amount * 100);
 
       if (
@@ -1766,6 +1713,7 @@ app.use((error, req, res, next) => {
 app.listen(PORT, () => {
   console.log(`JickBoost server running on port ${PORT}`);
   console.log("Supabase database key type:", getDatabaseKeyType());
+
   console.log(
     "Supabase anon key configured:",
     Boolean(process.env.SUPABASE_ANON_KEY)
