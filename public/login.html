@@ -1,262 +1,269 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101827">
-  <title>Login | JickBoost</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#7047D7">
+<title>JickBoost | Login</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-  <style>
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      padding: 25px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: Arial, sans-serif;
-      color: white;
-      background: #0b1020;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 430px;
-      padding: 32px 25px;
-      border: 1px solid #29334d;
-      border-radius: 18px;
-      background: #151d32;
-    }
-
-    .logo {
-      text-align: center;
-      font-size: 29px;
-      font-weight: bold;
-      margin-bottom: 8px;
-    }
-
-    .logo span { color: #a78bfa; }
-
-    .subtitle {
-      text-align: center;
-      color: #aab3c7;
-      margin-bottom: 28px;
-    }
-
-    label {
-      display: block;
-      margin: 17px 0 8px;
-      font-size: 14px;
-    }
-
-    input {
-      width: 100%;
-      padding: 14px;
-      border-radius: 9px;
-      border: 1px solid #39445e;
-      background: #0d1427;
-      color: white;
-      outline: none;
-      font-size: 15px;
-    }
-
-    input:focus { border-color: #9b7bff; }
-
-    button {
-      width: 100%;
-      padding: 15px;
-      margin-top: 24px;
-      border: none;
-      border-radius: 9px;
-      background: #8057f5;
-      color: white;
-      font-size: 16px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-
-    button:disabled {
-      opacity: .6;
-      cursor: not-allowed;
-    }
-
-    .google-button {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      margin-top: 0;
-      background: white;
-      color: #222;
-      border: 1px solid #ddd;
-    }
-
-    .google-button img {
-      width: 20px;
-      height: 20px;
-    }
-
-    .divider {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin: 22px 0;
-      color: #aab3c7;
-      font-size: 13px;
-    }
-
-    .divider::before,
-    .divider::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      background: #39445e;
-    }
-
-    #message {
-      margin-top: 18px;
-      text-align: center;
-      font-size: 14px;
-      line-height: 1.5;
-    }
-
-    .links {
-      text-align: center;
-      margin-top: 22px;
-      color: #aab3c7;
-      font-size: 14px;
-      line-height: 2;
-    }
-
-    a { color: #b49aff; text-decoration: none; }
-  </style>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+  font-family:Arial,sans-serif;
+  background:#F5F3FA;
+  color:#28233A
+}
+.container{
+  width:100%;
+  max-width:420px;
+  background:white;
+  padding:28px;
+  border-radius:18px;
+  box-shadow:0 8px 30px #0000000d
+}
+.logo{
+  color:#7047D7;
+  font-size:28px;
+  font-weight:800;
+  text-align:center;
+  margin-bottom:8px
+}
+.subtitle{
+  text-align:center;
+  color:#777;
+  margin-bottom:25px;
+  font-size:14px
+}
+h2{margin:0 0 20px;text-align:center}
+label{
+  display:block;
+  font-size:13px;
+  font-weight:bold;
+  margin:15px 0 7px
+}
+input{
+  width:100%;
+  padding:14px;
+  border:1px solid #ddd;
+  border-radius:9px;
+  font-size:15px
+}
+button{
+  width:100%;
+  padding:14px;
+  border:0;
+  border-radius:9px;
+  font-weight:bold;
+  font-size:15px;
+  cursor:pointer;
+  margin-top:16px
+}
+button:disabled{opacity:.6}
+.primary{background:#7047D7;color:white}
+.google{
+  background:white;
+  border:1px solid #ddd;
+  color:#333
+}
+.message{
+  font-size:13px;
+  margin-top:14px;
+  text-align:center;
+  line-height:1.5
+}
+.links{
+  text-align:center;
+  font-size:13px;
+  margin-top:20px;
+  line-height:2
+}
+a{color:#7047D7;text-decoration:none;font-weight:bold}
+</style>
 </head>
 
 <body>
+<div class="container">
 
-  <main class="container">
+  <div class="logo">JickBoost</div>
+  <div class="subtitle">Grow your social media presence</div>
 
-    <div class="logo">Jick<span>Boost</span></div>
-    <p class="subtitle">Welcome back! Login to your account.</p>
+  <h2>Welcome Back</h2>
 
-    <button type="button" class="google-button" id="googleButton">
-      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">
-      Continue with Google
+  <form id="loginForm">
+
+    <label for="email">Email address</label>
+    <input
+      type="email"
+      id="email"
+      placeholder="Enter your email"
+      autocomplete="email"
+      required
+    >
+
+    <label for="password">Password</label>
+    <input
+      type="password"
+      id="password"
+      placeholder="Enter your password"
+      autocomplete="current-password"
+      required
+    >
+
+    <button class="primary" id="loginButton" type="submit">
+      Login
     </button>
 
-    <div class="divider">OR LOGIN WITH EMAIL</div>
+  </form>
 
-    <form id="loginForm">
+  <button class="google" id="googleButton" type="button">
+    Continue with Google
+  </button>
 
-      <label for="email">Email address</label>
-      <input
-        type="email"
-        id="email"
-        placeholder="Enter your email"
-        autocomplete="email"
-        required
-      >
+  <div class="message" id="message" role="status"></div>
 
-      <label for="password">Password</label>
-      <input
-        type="password"
-        id="password"
-        placeholder="Enter your password"
-        autocomplete="current-password"
-        required
-      >
+  <div class="links">
+    Don't have an account?
+    <a href="/register.html">Create Account</a>
+    <br>
+    <a href="/">Back to Home</a>
+  </div>
 
-      <button type="submit" id="loginButton">Login</button>
+</div>
 
-    </form>
+<script>
+"use strict";
 
-    <div id="message" role="status"></div>
+const SUPABASE_URL =
+  "https://sfqinuhxuyebsugjrdcg.supabase.co";
 
-    <div class="links">
-      Don't have an account?
-      <a href="register.html">Create Account</a>
-      <br>
-      <a href="index.html">Back to Home</a>
-    </div>
+const SUPABASE_KEY =
+  "sb_publishable_uSyngl_m_uYydGsDcZPV1g_aPhzXgQY";
 
-  </main>
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
 
-  <script>
-    const SUPABASE_URL = "https://sfqinuhxuyebsugjrdcg.supabase.co";
-    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_uSyngl_m_uYydGsDcZPV1g_aPhzXgQY";
+const $ = id => document.getElementById(id);
 
-    const supabaseClient = window.supabase.createClient(
-      SUPABASE_URL,
-      SUPABASE_PUBLISHABLE_KEY
-    );
+function showMessage(message, success = false) {
+  $("message").textContent = message;
+  $("message").style.color = success ? "#16803C" : "#C0392B";
+}
 
-    const form = document.getElementById("loginForm");
-    const button = document.getElementById("loginButton");
-    const googleButton = document.getElementById("googleButton");
-    const message = document.getElementById("message");
+async function redirectUser(session) {
+  const response = await fetch("/api/auth/me", {
+    headers: {
+      Authorization: "Bearer " + session.access_token
+    }
+  });
 
-    // Google login
-    googleButton.addEventListener("click", async () => {
-      googleButton.disabled = true;
-      googleButton.textContent = "Connecting to Google...";
+  const result = await response.json();
 
-      try {
-        const { error } = await supabaseClient.auth.signInWithOAuth({
-          provider: "google",
-          options: {
-            redirectTo: window.location.origin + "/dashboard.html"
-          }
-        });
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Could not verify your account.");
+  }
 
-        if (error) throw error;
+  const user = result.user || {};
+  const isAdmin =
+    user.role === "admin" ||
+    user.is_admin === true ||
+    user.email?.toLowerCase() === "effickjonathan236@gmail.com";
 
-      } catch (error) {
-        message.style.color = "#ff8585";
-        message.textContent = error.message;
-        googleButton.disabled = false;
-        googleButton.textContent = "Continue with Google";
+  location.replace(isAdmin ? "/admin.html" : "/dashboard.html");
+}
+
+// Check an existing session
+async function checkExistingSession() {
+  try {
+    const { data, error } = await db.auth.getSession();
+
+    if (error) throw error;
+
+    if (data.session) {
+      await redirectUser(data.session);
+    }
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Email and password login
+$("loginForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  $("loginButton").disabled = true;
+  $("loginButton").textContent = "Logging in...";
+  showMessage("Checking your account...", true);
+
+  try {
+    const email = $("email").value.trim();
+    const password = $("password").value;
+
+    const { data, error } = await db.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    if (!data.session) {
+      throw new Error("Login succeeded but no session was returned.");
+    }
+
+    showMessage("Login successful. Redirecting...", true);
+    await redirectUser(data.session);
+
+  } catch (error) {
+    showMessage(error.message || "Login failed.");
+    $("loginButton").disabled = false;
+    $("loginButton").textContent = "Login";
+  }
+});
+
+// Google OAuth
+$("googleButton").addEventListener("click", async () => {
+  $("googleButton").disabled = true;
+  $("googleButton").textContent = "Connecting...";
+
+  try {
+    const { error } = await db.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: window.location.origin + "/login.html"
       }
     });
 
-    // Email login
-    form.addEventListener("submit", async function(event) {
-      event.preventDefault();
+    if (error) throw error;
 
-      const email = document.getElementById("email").value.trim();
-      const password = document.getElementById("password").value;
+  } catch (error) {
+    showMessage(error.message || "Google login failed.");
+    $("googleButton").disabled = false;
+    $("googleButton").textContent = "Continue with Google";
+  }
+});
 
-      button.disabled = true;
-      button.textContent = "Logging in...";
-      message.textContent = "";
-      message.style.color = "#ff8585";
+// Handle OAuth return and existing login
+db.auth.onAuthStateChange(async (event, session) => {
+  if (event === "SIGNED_IN" && session) {
+    try {
+      await redirectUser(session);
+    } catch (error) {
+      showMessage(error.message);
+    }
+  }
+});
 
-      try {
-        const { data, error } = await supabaseClient.auth.signInWithPassword({
-          email,
-          password
-        });
-
-        if (error) throw error;
-
-        message.style.color = "#65e6a3";
-        message.textContent = "Login successful!";
-
-        setTimeout(() => {
-          window.location.href = "dashboard.html";
-        }, 1000);
-
-      } catch (error) {
-        message.textContent = error.message || "Login failed. Please try again.";
-      } finally {
-        button.disabled = false;
-        button.textContent = "Login";
-      }
-    });
-  </script>
+checkExistingSession();
+</script>
 
 </body>
 </html>
