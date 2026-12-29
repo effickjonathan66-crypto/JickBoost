@@ -1155,6 +1155,7 @@ app.get(
 // ADMIN: UPDATE WITHDRAWAL STATUS
 // --------------------------------------------------
 
+
 app.patch(
   "/api/admin/withdrawals/:id/status",
   authenticateUser,
@@ -1164,15 +1165,12 @@ app.patch(
       const id = req.params.id;
       const status = String(req.body.status || "").trim();
       const adminNote = String(req.body.admin_note || "").trim();
+      const paymentReference = String(
+        req.body.payment_reference || ""
+      ).trim();
 
       const uuidPattern =
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-      const allowedStatuses = [
-        "approved",
-        "rejected",
-        "paid"
-      ];
 
       if (!uuidPattern.test(id)) {
         return res.status(400).json({
@@ -1181,18 +1179,39 @@ app.patch(
         });
       }
 
-      if (!allowedStatuses.includes(status)) {
+      if (!["approved", "rejected", "paid"].includes(status)) {
         return res.status(400).json({
           success: false,
           message: "Invalid withdrawal status"
         });
       }
 
-      if (adminNote.length > 1000) {
+      if (adminNote.length > 800) {
         return res.status(400).json({
           success: false,
           message: "Admin note is too long"
         });
+      }
+
+      if (status === "paid") {
+        if (
+          paymentReference.length < 5 ||
+          paymentReference.length > 100 ||
+          !/^[a-zA-Z0-9._/-]+$/.test(paymentReference)
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Enter a valid Mobile Money transaction reference before marking as paid"
+          });
+        }
+      }
+
+      let savedNote = adminNote || null;
+
+      if (status === "paid") {
+        savedNote =
+          "MoMo transaction reference: " + paymentReference +
+          (adminNote ? " | Admin note: " + adminNote : "");
       }
 
       const { data, error } = await req.supabase.rpc(
@@ -1200,7 +1219,7 @@ app.patch(
         {
           p_request_id: id,
           p_new_status: status,
-          p_admin_note: adminNote || null
+          p_admin_note: savedNote
         }
       );
 
@@ -1221,7 +1240,8 @@ app.patch(
 
         return res.status(matchedError ? 400 : 500).json({
           success: false,
-          message: matchedError || "Could not update withdrawal request"
+          message: matchedError ||
+            "Could not update withdrawal request"
         });
       }
 
@@ -1234,12 +1254,17 @@ app.patch(
 
       return res.json({
         success: true,
-        message: `Withdrawal ${status} successfully`,
+        message: status === "paid"
+          ? "Withdrawal marked as paid and transaction reference saved"
+          : `Withdrawal ${status} successfully`,
         withdrawal: data
       });
 
     } catch (error) {
-      console.error("Admin withdrawal update error:", error.message);
+      console.error(
+        "Admin withdrawal update error:",
+        error.message
+      );
 
       return res.status(500).json({
         success: false,
