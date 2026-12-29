@@ -2,205 +2,285 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#7047D7">
-  <title>JickBoost | Create Account</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #F5F5F8;
-      color: #252238;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 20px;
-    }
-    .card {
-      width: 100%;
-      max-width: 420px;
-      background: white;
-      padding: 30px 24px;
-      border-radius: 18px;
-      box-shadow: 0 8px 35px #25223812;
-    }
-    .logo {
-      color: #7047D7;
-      font-size: 29px;
-      font-weight: 800;
-      text-align: center;
-      margin-bottom: 10px;
-    }
-    h2 { text-align: center; margin-bottom: 8px; }
-    .sub {
-      text-align: center;
-      color: #777;
-      font-size: 14px;
-      margin-bottom: 25px;
-    }
-    label {
-      display: block;
-      font-size: 14px;
-      font-weight: 600;
-      margin: 15px 0 7px;
-    }
-    input {
-      width: 100%;
-      padding: 14px;
-      border: 1px solid #ddd;
-      border-radius: 9px;
-      font-size: 15px;
-      outline: none;
-    }
-    input:focus { border-color: #7047D7; }
-    button {
-      width: 100%;
-      padding: 14px;
-      border: none;
-      border-radius: 9px;
-      font-size: 15px;
-      font-weight: bold;
-      cursor: pointer;
-      margin-top: 18px;
-    }
-    .primary {
-      background: #7047D7;
-      color: white;
-    }
-    .google {
-      background: white;
-      border: 1px solid #ddd;
-      color: #252238;
-    }
-    .divider {
-      text-align: center;
-      color: #888;
-      margin: 20px 0;
-      font-size: 13px;
-    }
-    #message {
-      text-align: center;
-      font-size: 14px;
-      margin-top: 16px;
-      overflow-wrap: anywhere;
-    }
-    .links {
-      text-align: center;
-      font-size: 14px;
-      margin-top: 22px;
-    }
-    a { color: #7047D7; text-decoration: none; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#7047D7">
+<title>JickBoost | Create Account</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+  font-family:Arial,sans-serif;
+  background:#F5F3FA;
+  color:#28233A
+}
+.container{
+  width:100%;
+  max-width:430px;
+  background:white;
+  padding:28px;
+  border-radius:18px;
+  box-shadow:0 8px 30px #0000000d
+}
+.logo{
+  color:#7047D7;
+  font-size:28px;
+  font-weight:800;
+  text-align:center;
+  margin-bottom:8px
+}
+.subtitle{
+  text-align:center;
+  color:#777;
+  font-size:14px;
+  margin-bottom:25px
+}
+h2{text-align:center;margin:0 0 20px}
+label{
+  display:block;
+  font-size:13px;
+  font-weight:bold;
+  margin:15px 0 7px
+}
+input{
+  width:100%;
+  padding:14px;
+  border:1px solid #ddd;
+  border-radius:9px;
+  font-size:15px
+}
+button{
+  width:100%;
+  padding:14px;
+  border:0;
+  border-radius:9px;
+  font-weight:bold;
+  font-size:15px;
+  cursor:pointer;
+  margin-top:16px
+}
+button:disabled{opacity:.6}
+.primary{background:#7047D7;color:white}
+.google{
+  background:white;
+  border:1px solid #ddd;
+  color:#333
+}
+.message{
+  font-size:13px;
+  margin-top:14px;
+  text-align:center;
+  line-height:1.6;
+  overflow-wrap:anywhere
+}
+.links{
+  text-align:center;
+  font-size:13px;
+  margin-top:20px;
+  line-height:2
+}
+a{color:#7047D7;text-decoration:none;font-weight:bold}
+.note{
+  background:#F4F0FC;
+  color:#57438B;
+  border-radius:9px;
+  padding:12px;
+  font-size:12px;
+  line-height:1.5;
+  margin-top:15px
+}
+</style>
 </head>
+
 <body>
+<div class="container">
 
-<div class="card">
   <div class="logo">JickBoost</div>
-  <h2>Create your account</h2>
-  <p class="sub">Join JickBoost and grow your social media.</p>
+  <div class="subtitle">Start growing your social media presence</div>
 
-  <button class="google" id="googleBtn">
-    Continue with Google
-  </button>
-
-  <div class="divider">OR REGISTER WITH EMAIL</div>
+  <h2>Create Account</h2>
 
   <form id="registerForm">
-    <label>Full name</label>
-    <input id="name" type="text" placeholder="Your full name" required>
 
-    <label>Email address</label>
-    <input id="email" type="email" placeholder="you@example.com" required>
+    <label for="fullname">Full name</label>
+    <input
+      id="fullname"
+      type="text"
+      placeholder="Enter your full name"
+      autocomplete="name"
+      maxlength="100"
+      required
+    >
 
-    <label>Password</label>
-    <input id="password" type="password"
-      placeholder="At least 8 characters" minlength="8" required>
+    <label for="email">Email address</label>
+    <input
+      id="email"
+      type="email"
+      placeholder="Enter your email"
+      autocomplete="email"
+      required
+    >
 
-    <button class="primary" id="registerBtn" type="submit">
+    <label for="password">Password</label>
+    <input
+      id="password"
+      type="password"
+      placeholder="At least 8 characters"
+      autocomplete="new-password"
+      minlength="8"
+      required
+    >
+
+    <label for="confirmPassword">Confirm password</label>
+    <input
+      id="confirmPassword"
+      type="password"
+      placeholder="Enter password again"
+      autocomplete="new-password"
+      minlength="8"
+      required
+    >
+
+    <button class="primary" id="registerButton" type="submit">
       Create Account
     </button>
+
   </form>
 
-  <p id="message"></p>
+  <button class="google" id="googleButton" type="button">
+    Sign up with Google
+  </button>
+
+  <div class="message" id="message" role="status"></div>
+
+  <div class="note">
+    If email confirmation is enabled, check your inbox after registration
+    and follow the confirmation link before logging in.
+  </div>
 
   <div class="links">
     Already have an account?
-    <a href="login.html">Login</a>
+    <a href="/login.html">Login</a>
+    <br>
+    <a href="/">Back to Home</a>
   </div>
+
 </div>
 
 <script>
-const SUPABASE_URL = "https://sfqinuhxuyebsugjrdcg.supabase.co";
-const SUPABASE_KEY = "sb_publishable_uSyngl_m_uYydGsDcZPV1g_aPhzXgQY";
+"use strict";
+
+const SUPABASE_URL =
+  "https://sfqinuhxuyebsugjrdcg.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_uSyngl_m_uYydGsDcZPV1g_aPhzXgQY";
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
 
-const message = document.getElementById("message");
+const $ = id => document.getElementById(id);
 
-function showMessage(text, color = "#7047D7") {
-  message.style.color = color;
-  message.textContent = text;
+function showMessage(message, success = false) {
+  $("message").textContent = message;
+  $("message").style.color = success ? "#16803C" : "#C0392B";
 }
 
-document.getElementById("registerForm")
-.addEventListener("submit", async function(e) {
-  e.preventDefault();
+// Email registration
+$("registerForm").addEventListener("submit", async event => {
+  event.preventDefault();
 
-  const name = document.getElementById("name").value.trim();
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
+  const fullname = $("fullname").value.trim();
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  const confirmPassword = $("confirmPassword").value;
 
-  const btn = document.getElementById("registerBtn");
-  btn.disabled = true;
-  btn.textContent = "Creating account...";
+  if (fullname.length < 2) {
+    showMessage("Please enter your full name.");
+    return;
+  }
+
+  if (password.length < 8) {
+    showMessage("Your password must contain at least 8 characters.");
+    return;
+  }
+
+  if (password !== confirmPassword) {
+    showMessage("Your passwords do not match.");
+    return;
+  }
+
+  $("registerButton").disabled = true;
+  $("registerButton").textContent = "Creating account...";
+  showMessage("Please wait...", true);
 
   try {
-    const { error } = await db.auth.signUp({
+    const { data, error } = await db.auth.signUp({
       email,
       password,
       options: {
-        data: { full_name: name },
-        emailRedirectTo: window.location.origin + "/"
+        data: {
+          full_name: fullname
+        },
+        emailRedirectTo: window.location.origin + "/login.html"
       }
     });
 
     if (error) throw error;
 
-    showMessage(
-      "Account created! Check your email to confirm your account.",
-      "green"
-    );
+    if (data.session) {
+      showMessage("Account created! Redirecting to login...", true);
+
+      setTimeout(() => {
+        location.replace("/login.html");
+      }, 1500);
+
+    } else {
+      showMessage(
+        "Account created successfully! Check your email and confirm your account before logging in.",
+        true
+      );
+
+      $("registerForm").reset();
+    }
 
   } catch (error) {
-    showMessage(error.message, "red");
+    showMessage(error.message || "Registration failed.");
   } finally {
-    btn.disabled = false;
-    btn.textContent = "Create Account";
+    $("registerButton").disabled = false;
+    $("registerButton").textContent = "Create Account";
   }
 });
 
-document.getElementById("googleBtn")
-.addEventListener("click", async function() {
-  try {
-    showMessage("Connecting to Google...");
+// Google registration
+$("googleButton").addEventListener("click", async () => {
+  $("googleButton").disabled = true;
+  $("googleButton").textContent = "Connecting...";
 
+  try {
     const { error } = await db.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: window.location.origin + "/"
+        redirectTo: window.location.origin + "/login.html"
       }
     });
 
     if (error) throw error;
 
   } catch (error) {
-    showMessage(error.message, "red");
+    showMessage(error.message || "Google registration failed.");
+
+    $("googleButton").disabled = false;
+    $("googleButton").textContent = "Sign up with Google";
   }
 });
 </script>
