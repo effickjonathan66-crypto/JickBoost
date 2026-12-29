@@ -31,7 +31,7 @@ nav button.active{background:#7047D7;color:white}
 .page{display:none}
 .page.active{display:block}
 h3{margin:0 0 15px}
-input,select{width:100%;padding:13px;border:1px solid #ddd;border-radius:9px;font-size:15px;background:white}
+input,select{width:100%;padding:13px;border:1px solid #ddd;border-radius:9px;font-size:15px;background:white;color:#28233A}
 label{display:block;font-size:13px;font-weight:bold;margin:13px 0 7px}
 .btn{border:0;border-radius:9px;padding:13px 16px;font-weight:bold;cursor:pointer}
 .btn-primary{background:#7047D7;color:white}
@@ -40,7 +40,7 @@ label{display:block;font-size:13px;font-weight:bold;margin:13px 0 7px}
 .full{width:100%;margin-top:15px}
 .service-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .category{background:#F4F0FC;border-radius:10px;padding:12px;text-align:center;font-size:13px;font-weight:bold;color:#7047D7}
-.service{border:1px solid #eee;border-radius:11px;padding:14px;margin-top:12px}
+.service{border:1px solid #eee;border-radius:11px;padding:14px;margin-top:12px;background:white}
 .service h4{margin:0 0 7px;font-size:15px}
 .service p{font-size:12px;color:#777;line-height:1.5}
 .service-price{font-weight:bold;color:#7047D7}
@@ -48,7 +48,7 @@ label{display:block;font-size:13px;font-weight:bold;margin:13px 0 7px}
 .list-item:last-child{border-bottom:0}
 .row-between{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pill{font-size:11px;background:#F1ECFC;color:#7047D7;padding:5px 9px;border-radius:20px}
-.status{font-size:13px;margin-top:12px;line-height:1.5}
+.status{font-size:13px;margin-top:12px;line-height:1.5;overflow-wrap:anywhere}
 .empty{text-align:center;color:#888;padding:20px 5px;font-size:13px}
 .notice{background:#F4F0FC;padding:13px;border-radius:10px;color:#57438B;font-size:12px;line-height:1.6;margin-top:12px}
 table{width:100%;border-collapse:collapse;font-size:12px}
@@ -56,6 +56,8 @@ th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #eee}
 .table-wrap{overflow-x:auto}
 footer{text-align:center;color:#888;font-size:12px;padding:25px}
 .hidden{display:none!important}
+.order-form{background:#FAF8FF;border:1px solid #EEE8FA}
+.order-total{font-size:20px;color:#7047D7}
 @media(max-width:650px){
  .cards{grid-template-columns:1fr 1fr}
  .cards .card:last-child{grid-column:span 2}
@@ -146,9 +148,58 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
 
   <!-- SERVICES -->
   <section class="page" id="services">
+
+   <div class="card order-form">
+    <h3>Place a New Order</h3>
+    <p class="muted">Select a service, enter your target and choose your quantity.</p>
+
+    <label for="orderService">Select Service</label>
+    <select id="orderService">
+     <option value="">Loading services...</option>
+    </select>
+
+    <label for="orderTarget">Username or Profile Link</label>
+    <input id="orderTarget" type="text"
+     placeholder="Enter username or profile link"
+     maxlength="1000">
+
+    <label for="orderQuantity">Quantity</label>
+    <input id="orderQuantity" type="number"
+     min="1" step="1"
+     placeholder="Select a service first">
+
+    <div class="notice">
+     <div class="row-between">
+      <span>Price per 1,000</span>
+      <strong id="orderRate">GH₵0.00</strong>
+     </div>
+
+     <div class="row-between" style="margin-top:10px">
+      <span>Estimated total</span>
+      <strong class="order-total" id="orderTotal">GH₵0.00</strong>
+     </div>
+
+     <div class="row-between" style="margin-top:10px">
+      <span>Your wallet balance</span>
+      <strong id="orderWalletBalance">GH₵0.00</strong>
+     </div>
+    </div>
+
+    <button class="btn btn-primary full" id="placeOrderButton">
+     Place Order
+    </button>
+
+    <div id="orderMessage" class="status" aria-live="polite"></div>
+
+    <div class="muted" style="margin-top:12px">
+     Orders are submitted for manual processing. Delivery is not automatic yet.
+    </div>
+   </div>
+
    <div class="card">
     <h3>Explore Services</h3>
     <p class="muted">Browse the available social media service catalogue.</p>
+
     <div class="service-grid">
      <div class="category">TikTok</div>
      <div class="category">YouTube</div>
@@ -157,7 +208,10 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
      <div class="category">Telegram</div>
      <div class="category">Other Services</div>
     </div>
-    <div id="serviceList" style="margin-top:15px">Loading services...</div>
+
+    <div id="serviceList" style="margin-top:15px">
+     Loading services...
+    </div>
    </div>
   </section>
 
@@ -207,7 +261,7 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
     <p class="muted">Your referral reward balance.</p>
     <div class="stat-value" id="referralPageBalance">GH₵0.00</div>
 
-    <label>Your referral code</label>
+    <label for="referralCode">Your referral code</label>
     <div class="row-between">
      <input id="referralCode" readonly placeholder="Loading referral code">
      <button class="btn btn-light" id="copyReferral">Copy</button>
@@ -243,10 +297,10 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
   <section class="page" id="profile">
    <div class="card">
     <h3>My Profile</h3>
-    <label>Email address</label>
+    <label for="profileEmail">Email address</label>
     <input id="profileEmail" readonly>
 
-    <label>Full name</label>
+    <label for="profileName">Full name</label>
     <input id="profileName" readonly>
 
     <div class="notice">
@@ -269,8 +323,6 @@ const SUPABASE_URL =
 const SUPABASE_KEY =
  "sb_publishable_uSyngl_m_uYydGsDcZPV1g_aPhzXgQY";
 
-const API_URL = "";
-
 const db = window.supabase.createClient(
  SUPABASE_URL,
  SUPABASE_KEY
@@ -281,9 +333,11 @@ const $ = id => document.getElementById(id);
 let currentUser = null;
 let currentSession = null;
 let wallet = null;
+let availableServices = [];
 
 function money(value){
- return "GH₵" + Number(value || 0).toFixed(2);
+ const number = Number(value || 0);
+ return "GH₵" + (Number.isFinite(number) ? number : 0).toFixed(2);
 }
 
 function escapeHTML(value){
@@ -316,6 +370,10 @@ document.querySelectorAll("[data-go]").forEach(button=>{
   showPage(button.dataset.go);
  });
 });
+
+// --------------------------------------------------
+// ACCOUNT
+// --------------------------------------------------
 
 async function loadAccount(){
  const {data,error}=await db.auth.getSession();
@@ -350,6 +408,10 @@ async function loadAccount(){
  ]);
 }
 
+// --------------------------------------------------
+// WALLET
+// --------------------------------------------------
+
 async function loadWallet(){
  const {data,error}=await db
   .from("wallets")
@@ -375,11 +437,20 @@ async function loadWallet(){
   money(wallet.referral_balance);
 
  $("referralCode").value=wallet.referral_code || "Not assigned";
+
+ updateOrderCalculation();
 }
+
+// --------------------------------------------------
+// SERVICE CATALOGUE
+// --------------------------------------------------
 
 async function loadServices(){
  const container=$("serviceList");
+ const selector=$("orderService");
+
  container.textContent="Loading services...";
+ selector.innerHTML='<option value="">Loading services...</option>';
 
  try{
   const response=await fetch("/api/services");
@@ -389,14 +460,24 @@ async function loadServices(){
    throw new Error(result.message || "Unable to load services.");
   }
 
-  const services=result.services || [];
+  availableServices=result.services || [];
 
-  if(!services.length){
+  if(!availableServices.length){
+   selector.innerHTML='<option value="">No services available</option>';
    container.innerHTML='<div class="empty">No active services available.</div>';
+   updateOrderCalculation();
    return;
   }
 
-  container.innerHTML=services.map(service=>`
+  selector.innerHTML=
+   '<option value="">Choose a service</option>' +
+   availableServices.map(service=>`
+    <option value="${escapeHTML(service.id)}">
+     ${escapeHTML(service.name)} - ${money(service.price_per_1000)} per 1,000
+    </option>
+   `).join("");
+
+  container.innerHTML=availableServices.map(service=>`
    <div class="service">
     <h4>${escapeHTML(service.name)}</h4>
     <div class="muted">${escapeHTML(service.category)}</div>
@@ -408,20 +489,220 @@ async function loadServices(){
      Minimum: ${Number(service.min_quantity).toLocaleString()}
      · Maximum: ${Number(service.max_quantity).toLocaleString()}
     </div>
+    <button class="btn btn-light full"
+     type="button"
+     data-service-id="${escapeHTML(service.id)}">
+     Order This Service
+    </button>
    </div>
   `).join("");
 
+  updateOrderCalculation();
+
  }catch(error){
   container.textContent=error.message;
+  selector.innerHTML='<option value="">Could not load services</option>';
  }
 }
+
+$("serviceList").addEventListener("click",event=>{
+ const button=event.target.closest("button[data-service-id]");
+ if(!button) return;
+
+ $("orderService").value=button.dataset.serviceId;
+
+ $("orderService").dispatchEvent(
+  new Event("change")
+ );
+
+ showPage("services");
+ $("orderQuantity").focus();
+});
+
+// --------------------------------------------------
+// CUSTOMER ORDER CALCULATION
+// --------------------------------------------------
+
+function getSelectedService(){
+ const id=$("orderService").value;
+
+ return availableServices.find(
+  service=>String(service.id)===String(id)
+ );
+}
+
+function updateOrderCalculation(){
+ const service=getSelectedService();
+ const quantity=Number($("orderQuantity").value);
+
+ $("orderWalletBalance").textContent=
+  money(wallet?.balance);
+
+ if(!service){
+  $("orderRate").textContent="GH₵0.00";
+  $("orderTotal").textContent="GH₵0.00";
+  return;
+ }
+
+ const rate=Number(service.price_per_1000);
+ const total=quantity>0 ? quantity*rate/1000 : 0;
+
+ $("orderRate").textContent=money(rate);
+ $("orderTotal").textContent=money(total);
+}
+
+$("orderService").addEventListener("change",()=>{
+ const service=getSelectedService();
+
+ if(service){
+  $("orderQuantity").min=service.min_quantity;
+  $("orderQuantity").max=service.max_quantity;
+  $("orderQuantity").value=service.min_quantity;
+ }else{
+  $("orderQuantity").value="";
+ }
+
+ updateOrderCalculation();
+});
+
+$("orderQuantity").addEventListener(
+ "input",
+ updateOrderCalculation
+);
+
+// --------------------------------------------------
+// CUSTOMER PLACE ORDER
+// --------------------------------------------------
+
+async function placeCustomerOrder(){
+ const button=$("placeOrderButton");
+ const message=$("orderMessage");
+
+ const service=getSelectedService();
+ const target=$("orderTarget").value.trim();
+ const quantity=Number($("orderQuantity").value);
+
+ message.textContent="";
+
+ if(!currentSession || !currentSession.access_token){
+  message.textContent="Please log in again.";
+  return;
+ }
+
+ if(!service){
+  message.textContent="Please select a service.";
+  return;
+ }
+
+ if(!target || target.length<2 || target.length>1000){
+  message.textContent="Please enter a valid username or link.";
+  return;
+ }
+
+ if(!Number.isSafeInteger(quantity)){
+  message.textContent="Enter a valid whole-number quantity.";
+  return;
+ }
+
+ if(
+  quantity<Number(service.min_quantity) ||
+  quantity>Number(service.max_quantity)
+ ){
+  message.textContent=
+   `Quantity must be between ${service.min_quantity} and ${service.max_quantity}.`;
+  return;
+ }
+
+ const total=Math.round(
+  quantity*Number(service.price_per_1000)/1000*100
+ )/100;
+
+ if(Number(wallet?.balance || 0)<total){
+  message.textContent=
+   "Insufficient wallet balance. Please add funds.";
+  return;
+ }
+
+ if(!confirm(
+  `Confirm your order?\n\nService: ${service.name}\nQuantity: ${quantity}\nTotal: ${money(total)}`
+ )){
+  return;
+ }
+
+ button.disabled=true;
+ button.textContent="Processing order...";
+ message.textContent="Please wait while we process your order.";
+
+ try{
+  const response=await fetch("/api/orders/create",{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "Authorization":"Bearer "+currentSession.access_token
+   },
+   body:JSON.stringify({
+    service_id:service.id,
+    target_link:target,
+    quantity:quantity
+   })
+  });
+
+  const result=await response.json();
+
+  if(!response.ok || !result.success){
+   throw new Error(
+    result.message || "Could not place your order."
+   );
+  }
+
+  const order=result.order || {};
+
+  message.textContent=
+   `Order placed successfully! Order ID: ${order.order_id}. Total: ${money(order.amount)}.`;
+
+  $("orderTarget").value="";
+  $("orderQuantity").value="";
+
+  await Promise.all([
+   loadWallet(),
+   loadOrders(),
+   loadTransactions()
+  ]);
+
+  showPage("orders");
+
+  alert(
+   "Your order was placed successfully!\nOrder ID: "+
+   order.order_id+
+   "\nAmount: "+
+   money(order.amount)
+  );
+
+  updateOrderCalculation();
+
+ }catch(error){
+  message.textContent=error.message;
+ }finally{
+  button.disabled=false;
+  button.textContent="Place Order";
+ }
+}
+
+$("placeOrderButton").addEventListener(
+ "click",
+ placeCustomerOrder
+);
+
+// --------------------------------------------------
+// CUSTOMER ORDER HISTORY
+// --------------------------------------------------
 
 async function loadOrders(){
  const container=$("allOrders");
 
  const {data,error}=await db
   .from("orders")
-  .select("id,service_name,platform,quantity,amount,payment_status,order_status,created_at")
+  .select("id,service_name,platform,target_link,quantity,amount,payment_status,order_status,created_at")
   .eq("user_id",currentUser.id)
   .order("created_at",{ascending:false})
   .limit(50);
@@ -445,18 +726,31 @@ async function loadOrders(){
     <strong>${escapeHTML(order.service_name || "Service order")}</strong>
     <span class="pill">${escapeHTML(order.order_status || order.payment_status || "Pending")}</span>
    </div>
+
    <div class="muted">
     ${escapeHTML(order.platform || "")}
     · Quantity: ${Number(order.quantity || 0).toLocaleString()}
    </div>
+
+   <div class="muted">
+    Target: ${escapeHTML(order.target_link || "Not recorded")}
+   </div>
+
    <div style="margin-top:5px">${money(order.amount)}</div>
-   <div class="muted">${new Date(order.created_at).toLocaleString()}</div>
+
+   <div class="muted">
+    ${new Date(order.created_at).toLocaleString()}
+   </div>
   </div>
  `;
 
  container.innerHTML=data.map(render).join("");
  $("recentOrders").innerHTML=data.slice(0,3).map(render).join("");
 }
+
+// --------------------------------------------------
+// WALLET TRANSACTIONS
+// --------------------------------------------------
 
 async function loadTransactions(){
  const container=$("allTransactions");
@@ -487,7 +781,9 @@ async function loadTransactions(){
     <strong>${escapeHTML(item.type)}</strong>
     <strong>${money(item.amount)}</strong>
    </div>
+
    <div class="muted">${escapeHTML(item.description || "")}</div>
+
    <div class="muted">
     ${escapeHTML(item.status || "")}
     · ${new Date(item.created_at).toLocaleString()}
@@ -499,7 +795,10 @@ async function loadTransactions(){
  $("recentTransactions").innerHTML=data.slice(0,3).map(render).join("");
 }
 
-// Bachs wallet deposit checkout
+// --------------------------------------------------
+// BACHS WALLET DEPOSIT CHECKOUT
+// --------------------------------------------------
+
 $("depositButton").addEventListener("click",async()=>{
  const amount=Number($("depositAmount").value);
  const message=$("depositMessage");
@@ -548,6 +847,10 @@ $("depositButton").addEventListener("click",async()=>{
  }
 });
 
+// --------------------------------------------------
+// REFERRAL CODE
+// --------------------------------------------------
+
 $("copyReferral").addEventListener("click",async()=>{
  const code=$("referralCode").value;
 
@@ -565,6 +868,10 @@ $("copyReferral").addEventListener("click",async()=>{
  }
 });
 
+// --------------------------------------------------
+// LOGOUT
+// --------------------------------------------------
+
 $("logoutButton").addEventListener("click",async()=>{
  $("logoutButton").disabled=true;
  await db.auth.signOut();
@@ -576,6 +883,10 @@ db.auth.onAuthStateChange((event,session)=>{
   location.replace("/login.html");
  }
 });
+
+// --------------------------------------------------
+// DASHBOARD STARTUP
+// --------------------------------------------------
 
 async function startDashboard(){
  const params=new URLSearchParams(location.search);
@@ -599,7 +910,7 @@ async function startDashboard(){
 }
 
 startDashboard();
-</script>
 
+</script>
 </body>
 </html>
