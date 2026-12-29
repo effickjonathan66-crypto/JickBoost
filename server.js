@@ -13,7 +13,7 @@ const PORT = process.env.PORT || 3000;
 
 const BACHS_API_URL = "https://api.bachs.io";
 const MIN_DEPOSIT = 10;
-const ADMIN_EMAIL = "effickjonathan236@gmail.com";
+const ADMIN_EMAIL = "jonathaneffick158@gmail.com";
 
 const ALLOWED_CATEGORIES = [
   "TikTok",
