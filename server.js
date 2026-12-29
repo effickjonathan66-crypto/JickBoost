@@ -734,6 +734,142 @@ app.post(
 app.use(express.json({ limit: "100kb" }));
 
 // --------------------------------------------------
+// ADMIN: VIEW CUSTOMER ORDERS
+// --------------------------------------------------
+
+app.get(
+  "/api/admin/orders",
+  authenticateUser,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const { data, error } = await req.supabase
+        .from("orders")
+        .select(`
+          id,
+          user_id,
+          service_name,
+          platform,
+          quantity,
+          payment_status,
+          order_status,
+          amount,
+          created_at
+        `)
+        .order("created_at", { ascending: false })
+        .limit(200);
+
+      if (error) {
+        console.error("Admin orders error:", error.message);
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not load customer orders"
+        });
+      }
+
+      return res.json({
+        success: true,
+        orders: data || []
+      });
+
+    } catch (error) {
+      console.error("Admin orders error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not load customer orders"
+      });
+    }
+  }
+);
+
+// --------------------------------------------------
+// ADMIN: UPDATE ORDER FULFILMENT STATUS
+// --------------------------------------------------
+
+app.patch(
+  "/api/admin/orders/:id/status",
+  authenticateUser,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const id = req.params.id;
+      const status = req.body?.order_status;
+
+      const allowedStatuses = [
+        "pending",
+        "processing",
+        "completed",
+        "cancelled"
+      ];
+
+      if (!id || id.length > 100) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid order ID"
+        });
+      }
+
+      if (!allowedStatuses.includes(status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid order status"
+        });
+      }
+
+      const { data, error } = await req.supabase
+        .from("orders")
+        .update({
+          order_status: status
+        })
+        .eq("id", id)
+        .select(`
+          id,
+          service_name,
+          platform,
+          quantity,
+          payment_status,
+          order_status,
+          amount,
+          created_at
+        `)
+        .maybeSingle();
+
+      if (error) {
+        console.error("Order status update error:", error.message);
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not update order status"
+        });
+      }
+
+      if (!data) {
+        return res.status(404).json({
+          success: false,
+          message: "Order not found"
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: "Order status updated",
+        order: data
+      });
+
+    } catch (error) {
+      console.error("Order status update error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not update order status"
+      });
+    }
+  }
+);
+
+// --------------------------------------------------
 // CREATE WALLET DEPOSIT AND BACHS CHECKOUT
 // --------------------------------------------------
 
