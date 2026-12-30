@@ -1,4 +1,3 @@
-
 require("dotenv").config();
 
 const express = require("express");
@@ -13,6 +12,12 @@ const PORT = process.env.PORT || 3000;
 
 const BACHS_API_URL = "https://api.bachs.io";
 const MIN_DEPOSIT = 10;
+
+// WITHDRAWAL CONTROL
+// false = temporarily pause new withdrawal requests
+// true = allow new withdrawal requests again
+const WITHDRAWALS_ENABLED = false;
+
 const ADMIN_EMAIL = "jonathaneffick158@gmail.com";
 
 const ALLOWED_CATEGORIES = [
@@ -36,10 +41,7 @@ app.use(helmet({
 
 app.use(cors());
 
-// IMPORTANT:
-// Parse JSON BEFORE API routes.
-// Skip the Bachs webhook so its raw body remains available
-// for signature verification.
+// Preserve raw body for Bachs webhook signature verification.
 app.use(express.json({
   limit: "100kb",
   type: req => req.path !== "/api/webhooks/bachs"
@@ -752,7 +754,6 @@ app.get("/api/webhooks/bachs", (req, res) => {
 
 // --------------------------------------------------
 // BACHS WEBHOOK
-// RAW BODY IS PRESERVED BY THE GLOBAL JSON MIDDLEWARE
 // --------------------------------------------------
 
 app.post(
@@ -917,6 +918,19 @@ app.post(
   "/api/withdrawals/create",
   authenticateUser,
   async (req, res) => {
+
+    // Stop new withdrawal requests while payouts are unavailable.
+    // This check happens BEFORE any wallet funds can be reserved.
+
+    if (!WITHDRAWALS_ENABLED) {
+      return res.status(503).json({
+        success: false,
+        withdrawals_paused: true,
+        message:
+          "Withdrawals are temporarily unavailable. Your wallet balance is safe. Please try again later."
+      });
+    }
+
     try {
       const amount = Number(req.body?.amount);
       const network = String(req.body?.network || "").trim();
@@ -1120,6 +1134,7 @@ app.patch(
       const id = req.params.id;
       const status = String(req.body?.status || "").trim();
       const adminNote = String(req.body?.admin_note || "").trim();
+
       const paymentReference = String(
         req.body?.payment_reference || ""
       ).trim();
@@ -1149,6 +1164,7 @@ app.patch(
       }
 
       if (status === "paid") {
+
         if (
           paymentReference.length < 5 ||
           paymentReference.length > 100 ||
@@ -1156,7 +1172,17 @@ app.patch(
         ) {
           return res.status(400).json({
             success: false,
-            message: "Enter a valid Mobile Money transaction reference before marking as paid"
+            message:
+              "Enter a valid Mobile Money transaction reference before marking as paid"
+          });
+        }
+
+        // A withdrawal request ID is not proof of a MoMo payment.
+        if (paymentReference.toLowerCase() === id.toLowerCase()) {
+          return res.status(400).json({
+            success: false,
+            message:
+              "The withdrawal request ID is not a valid Mobile Money payment reference. Enter the actual transfer reference."
           });
         }
       }
@@ -1651,7 +1677,8 @@ app.get("/api/info", (req, res) => {
   res.json({
     success: true,
     app: "JickBoost",
-    message: "JickBoost API is online"
+    message: "JickBoost API is online",
+    withdrawals_enabled: WITHDRAWALS_ENABLED
   });
 });
 
@@ -1717,5 +1744,10 @@ app.listen(PORT, () => {
   console.log(
     "Supabase anon key configured:",
     Boolean(process.env.SUPABASE_ANON_KEY)
+  );
+
+  console.log(
+    "New customer withdrawals enabled:",
+    WITHDRAWALS_ENABLED
   );
 });
