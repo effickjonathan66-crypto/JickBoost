@@ -302,6 +302,24 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
      Referral transfers are not enabled until the existing transfer function and its security checks have been verified.
     </p>
    </div>
+
+   <!-- REFERRAL TRANSACTION HISTORY -->
+   <div class="card">
+    <div class="row-between">
+     <h3>Referral Transaction History</h3>
+     <button class="btn btn-light" id="refreshReferralTransfers" type="button">
+      Refresh
+     </button>
+    </div>
+
+    <p class="muted">
+     View referral transfers received or sent from your account.
+    </p>
+
+    <div id="referralTransferHistory" class="empty">
+     Loading referral history...
+    </div>
+   </div>
   </section>
 
   <!-- ORDERS -->
@@ -423,8 +441,6 @@ function updateWithdrawalInterface(){
 }
 
 async function loadWithdrawalAvailability(){
- // Keep the form disabled unless the server explicitly
- // returns withdrawals_enabled: true.
  withdrawalsEnabled=false;
  updateWithdrawalInterface();
 
@@ -487,7 +503,8 @@ async function loadAccount(){
   loadOrders(),
   loadTransactions(),
   loadWithdrawals(),
-  loadWithdrawalAvailability()
+  loadWithdrawalAvailability(),
+  loadReferralTransfers()
  ]);
 }
 
@@ -884,6 +901,85 @@ async function loadTransactions(){
 }
 
 // --------------------------------------------------
+// REFERRAL TRANSACTION HISTORY
+// --------------------------------------------------
+
+async function loadReferralTransfers(){
+ const container=$("referralTransferHistory");
+
+ container.textContent="Loading referral history...";
+
+ try{
+  if(!currentUser?.id){
+   throw new Error("Please log in again.");
+  }
+
+  const {data,error}=await db
+   .from("referral_transfers")
+   .select("id,sender_id,recipient_id,amount,fee,status,created_at")
+   .or(
+    `sender_id.eq.${currentUser.id},recipient_id.eq.${currentUser.id}`
+   )
+   .order("created_at",{ascending:false})
+   .limit(50);
+
+  if(error){
+   throw error;
+  }
+
+  if(!data || data.length===0){
+   container.innerHTML=
+    '<div class="empty">No referral transactions yet.</div>';
+   return;
+  }
+
+  container.innerHTML=data.map(item=>{
+   const received=
+    String(item.recipient_id)===String(currentUser.id);
+
+   const direction=received?"Received":"Sent";
+
+   return `
+    <div class="list-item">
+     <div class="row-between">
+      <strong>Referral transfer ${direction}</strong>
+      <span class="pill">
+       ${escapeHTML(item.status || "Pending")}
+      </span>
+     </div>
+
+     <div style="margin-top:7px">
+      <strong>${money(item.amount)}</strong>
+     </div>
+
+     <div class="muted">
+      Transfer fee: ${money(item.fee)}
+     </div>
+
+     <div class="muted">
+      ${item.created_at
+       ? new Date(item.created_at).toLocaleString()
+       : ""}
+     </div>
+    </div>
+   `;
+  }).join("");
+
+ }catch(error){
+  console.error("Referral transfer history:",error);
+
+  container.textContent=
+   "Unable to load referral history: "+
+   (error.message || "Please try again.");
+ }
+}
+
+$("refreshReferralTransfers").addEventListener(
+ "click",
+ loadReferralTransfers
+);
+
+// --------------------------------------------------
 // BACHS WALLET DEPOSIT CHECKOUT
 // --------------------------------------------------
 
@@ -1001,8 +1097,6 @@ async function submitWithdrawal(){
  const button=$("withdrawButton");
  const message=$("withdrawMessage");
 
- // Check availability again before attempting submission.
- // The server also independently blocks requests.
  await loadWithdrawalAvailability();
 
  if(!withdrawalsEnabled){
