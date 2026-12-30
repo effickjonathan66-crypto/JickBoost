@@ -10,11 +10,10 @@
 
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#F5F3FA;color:#28233A}
+body{margin:0;font-family:Arial,sans-serif;background:#F5F3FA;color:#28233A;padding-bottom:115px}
 header{background:#7047D7;color:white;padding:18px}
 .header-inner{max-width:1100px;margin:auto;display:flex;align-items:center;justify-content:space-between}
 .logo{font-size:23px;font-weight:800}
-.header-right{display:flex;align-items:center;gap:10px}
 .header-right button{background:#fff;color:#7047D7;border:0;border-radius:8px;padding:10px;font-weight:bold}
 main{max-width:1100px;margin:20px auto;padding:0 14px}
 .welcome{margin-bottom:18px}
@@ -64,10 +63,43 @@ label{display:block;font-size:13px;font-weight:bold;margin:13px 0 7px}
 table{width:100%;border-collapse:collapse;font-size:12px}
 th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #eee}
 .table-wrap{overflow-x:auto}
-footer{text-align:center;color:#888;font-size:12px;padding:25px}
-.hidden{display:none!important}
 .order-form{background:#FAF8FF;border:1px solid #EEE8FA}
 .order-total{font-size:20px;color:#7047D7}
+.hidden{display:none!important}
+
+/* LARGE GLOWING GOLD NEW ORDER BUTTON */
+.new-order-button{
+ position:fixed;
+ bottom:15px;
+ left:50%;
+ transform:translateX(-50%);
+ width:92%;
+ max-width:600px;
+ min-height:72px;
+ z-index:99999;
+ border:2px solid #FFF0A6;
+ border-radius:20px;
+ background:linear-gradient(135deg,#FFE66D 0%,#FFC107 45%,#E89B00 100%);
+ color:#392500;
+ font-size:22px;
+ font-weight:900;
+ letter-spacing:2px;
+ cursor:pointer;
+ box-shadow:0 0 12px #FFD700,0 0 25px #FFC107,0 0 45px #FFB300;
+ animation:goldGlow 1.6s ease-in-out infinite alternate;
+}
+.new-order-button:active{
+ transform:translateX(-50%) scale(.97);
+}
+@keyframes goldGlow{
+ from{
+  box-shadow:0 0 10px #FFD700,0 0 20px #FFC107;
+ }
+ to{
+  box-shadow:0 0 20px #FFD700,0 0 35px #FFC107,0 0 55px #FFB300;
+ }
+}
+
 @media(max-width:650px){
  .cards{grid-template-columns:1fr 1fr}
  .cards .card:last-child{grid-column:span 2}
@@ -78,6 +110,10 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
 @media(max-width:360px){
  .service-grid{grid-template-columns:1fr 1fr}
  .category{font-size:12px}
+ .new-order-button{font-size:19px;min-height:65px}
+}
+@media(prefers-reduced-motion:reduce){
+ .new-order-button{animation:none}
 }
 </style>
 </head>
@@ -323,6 +359,11 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
  </div>
 </main>
 
+<!-- FIXED GOLD NEW ORDER BUTTON -->
+<button class="new-order-button" id="newOrderButton" type="button">
+ ✨ NEW ORDER ✨
+</button>
+
 <footer>© 2026 JickBoost. All rights reserved.</footer>
 
 <script>
@@ -334,15 +375,8 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 
 const CATEGORIES=[
- "TikTok",
- "YouTube",
- "Instagram",
- "Facebook",
- "Telegram",
- "Google Play Store",
- "Audiomack",
- "X",
- "Other Services"
+ "TikTok","YouTube","Instagram","Facebook","Telegram",
+ "Google Play Store","Audiomack","X","Other Services"
 ];
 
 const CATEGORY_LOGOS={
@@ -375,7 +409,6 @@ function escapeHTML(value){
  })[character]);
 }
 
-/* Wallet balance display follows the existing dashboard accounting. */
 function totalWalletBalance(){
  return Number(wallet?.balance||0)+Number(wallet?.referral_balance||0);
 }
@@ -402,23 +435,26 @@ document.querySelectorAll("[data-go]").forEach(button=>{
  button.addEventListener("click",()=>showPage(button.dataset.go));
 });
 
+/* NEW ORDER BUTTON */
+$("newOrderButton").addEventListener("click",()=>{
+ selectedCategory="All";
+ renderCategories();
+ renderServiceList();
+ showPage("services");
+ window.scrollTo({top:0,behavior:"smooth"});
+});
+
 /* CATEGORY FILTERS */
 function renderCategories(){
  const categories=["All",...CATEGORIES];
 
  $("categoryGrid").innerHTML=categories.map(category=>{
   const logo=CATEGORY_LOGOS[category];
-
   return `
    <button type="button"
     class="category ${selectedCategory===category?"active":""}"
     data-category="${escapeHTML(category)}">
-
-    ${logo?`
-     <img src="${logo}" alt="${escapeHTML(category)} logo"
-      onerror="this.style.display='none'">
-    `:""}
-
+    ${logo?`<img src="${logo}" alt="${escapeHTML(category)} logo" onerror="this.style.display='none'">`:""}
     <span>${escapeHTML(category)}</span>
    </button>`;
  }).join("");
@@ -427,7 +463,6 @@ function renderCategories(){
 $("categoryGrid").addEventListener("click",event=>{
  const button=event.target.closest("button[data-category]");
  if(!button)return;
-
  selectedCategory=button.dataset.category;
  renderCategories();
  renderServiceList();
@@ -483,13 +518,8 @@ async function loadAccount(){
  $("dashboard").classList.remove("hidden");
 
  await Promise.all([
-  loadWallet(),
-  loadServices(),
-  loadOrders(),
-  loadTransactions(),
-  loadWithdrawals(),
-  loadWithdrawalAvailability(),
-  loadReferralDashboard()
+  loadWallet(),loadServices(),loadOrders(),loadTransactions(),
+  loadWithdrawals(),loadWithdrawalAvailability(),loadReferralDashboard()
  ]);
 }
 
@@ -522,22 +552,16 @@ function renderServiceList(){
  const filteredServices=selectedCategory==="All"
   ?availableServices
   :availableServices.filter(service=>
-    String(service.category||"").trim().toLowerCase()===
-    selectedCategory.toLowerCase()
-   );
+   String(service.category||"").trim().toLowerCase()===selectedCategory.toLowerCase()
+  );
 
  if(!filteredServices.length){
-  container.innerHTML=`
-   <div class="empty">
-    No active services available in ${escapeHTML(selectedCategory)} yet.
-   </div>`;
+  container.innerHTML=`<div class="empty">No active services available in ${escapeHTML(selectedCategory)} yet.</div>`;
   return;
  }
 
  container.innerHTML=filteredServices.map(service=>{
-  const categoryLogo=CATEGORY_LOGOS[service.category]||
-   CATEGORY_LOGOS["Other Services"];
-
+  const categoryLogo=CATEGORY_LOGOS[service.category]||CATEGORY_LOGOS["Other Services"];
   return `
    <div class="service">
     <div style="display:flex;align-items:center;gap:9px;margin-bottom:8px">
@@ -549,22 +573,14 @@ function renderServiceList(){
       <div class="muted">${escapeHTML(service.category)}</div>
      </div>
     </div>
-
     <p>${escapeHTML(service.description||"Service details coming soon.")}</p>
-
-    <div class="service-price">
-     ${money(service.price_per_1000)} per 1,000
-    </div>
-
+    <div class="service-price">${money(service.price_per_1000)} per 1,000</div>
     <div class="muted">
      Minimum: ${Number(service.min_quantity).toLocaleString()}
      · Maximum: ${Number(service.max_quantity).toLocaleString()}
     </div>
-
     <button class="btn btn-light full" type="button"
-     data-service-id="${escapeHTML(service.id)}">
-     Order This Service
-    </button>
+     data-service-id="${escapeHTML(service.id)}">Order This Service</button>
    </div>`;
  }).join("");
 }
@@ -572,7 +588,6 @@ function renderServiceList(){
 async function loadServices(){
  const selector=$("orderService");
  const container=$("serviceList");
-
  renderCategories();
  container.textContent="Loading services...";
  selector.innerHTML='<option value="">Loading services...</option>';
@@ -580,13 +595,10 @@ async function loadServices(){
  try{
   const response=await fetch("/api/services");
   const result=await response.json();
-
-  if(!response.ok||!result.success){
+  if(!response.ok||!result.success)
    throw new Error(result.message||"Unable to load services.");
-  }
 
   availableServices=result.services||[];
-
   if(!availableServices.length){
    selector.innerHTML='<option value="">No services available</option>';
    container.innerHTML='<div class="empty">No active services available.</div>';
@@ -603,7 +615,6 @@ async function loadServices(){
   renderCategories();
   renderServiceList();
   updateOrderCalculation();
-
  }catch(error){
   console.error("Services:",error);
   container.textContent=error.message;
@@ -614,7 +625,6 @@ async function loadServices(){
 $("serviceList").addEventListener("click",event=>{
  const button=event.target.closest("button[data-service-id]");
  if(!button)return;
-
  $("orderService").value=button.dataset.serviceId;
  $("orderService").dispatchEvent(new Event("change"));
  showPage("services");
@@ -707,11 +717,7 @@ async function placeCustomerOrder(){
     "Content-Type":"application/json",
     "Authorization":"Bearer "+currentSession.access_token
    },
-   body:JSON.stringify({
-    service_id:service.id,
-    target_link:target,
-    quantity
-   })
+   body:JSON.stringify({service_id:service.id,target_link:target,quantity})
   });
   const result=await response.json();
   if(!response.ok||!result.success)
