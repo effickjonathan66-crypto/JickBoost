@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#7047D7">
 <title>JickBoost | Customer Dashboard</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#F5F3FA;color:#28233A}
@@ -37,8 +38,31 @@ label{display:block;font-size:13px;font-weight:bold;margin:13px 0 7px}
 .btn-light{background:#F1ECFC;color:#7047D7}
 .btn:disabled{opacity:.55;cursor:not-allowed}
 .full{width:100%;margin-top:15px}
-.service-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.category{background:#F4F0FC;border-radius:10px;padding:12px;text-align:center;font-size:13px;font-weight:bold;color:#7047D7}
+
+.service-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+
+.category{
+ background:#F4F0FC;
+ border-radius:10px;
+ padding:14px 8px;
+ text-align:center;
+ font-size:13px;
+ font-weight:bold;
+ color:#7047D7;
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ justify-content:center;
+ gap:8px;
+ min-height:90px;
+}
+
+.category img{
+ width:30px;
+ height:30px;
+ object-fit:contain;
+}
+
 .service{border:1px solid #eee;border-radius:11px;padding:14px;margin-top:12px;background:white}
 .service h4{margin:0 0 7px;font-size:15px}
 .service p{font-size:12px;color:#777;line-height:1.5}
@@ -59,14 +83,17 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
 .hidden{display:none!important}
 .order-form{background:#FAF8FF;border:1px solid #EEE8FA}
 .order-total{font-size:20px;color:#7047D7}
+
 @media(max-width:650px){
  .cards{grid-template-columns:1fr 1fr}
  .cards .card:last-child{grid-column:span 2}
  .stat-value{font-size:19px}
  .header-inner{align-items:flex-start}
+ .service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 </style>
 </head>
+
 <body>
 
 <header>
@@ -85,6 +112,7 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
  <section id="loading" class="card">Loading your account...</section>
 
  <div id="dashboard" class="hidden">
+
   <div class="welcome">
    <h2>Welcome, <span id="customerName">Customer</span>!</h2>
    <div class="muted" id="customerEmail"></div>
@@ -127,10 +155,12 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
     <button class="btn btn-primary full" data-go="services">Explore Services</button>
     <button class="btn btn-light full" data-go="deposit">Add Money to Wallet</button>
    </div>
+
    <div class="card">
     <h3>Recent Orders</h3>
     <div id="recentOrders" class="empty">Loading orders...</div>
    </div>
+
    <div class="card">
     <h3>Recent Transactions</h3>
     <div id="recentTransactions" class="empty">Loading transactions...</div>
@@ -174,14 +204,11 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
    <div class="card">
     <h3>Explore Services</h3>
     <p class="muted">Browse the available social media service catalogue.</p>
-    <div class="service-grid">
-     <div class="category">TikTok</div>
-     <div class="category">YouTube</div>
-     <div class="category">Instagram</div>
-     <div class="category">Facebook</div>
-     <div class="category">Telegram</div>
-     <div class="category">Other Services</div>
+
+    <div class="service-grid" id="categoryGrid">
+     <div class="category">Loading categories...</div>
     </div>
+
     <div id="serviceList" style="margin-top:15px">Loading services...</div>
    </div>
   </section>
@@ -201,20 +228,25 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
   <section class="page" id="withdraw">
    <div class="card">
     <h3>Withdraw Funds</h3>
+
     <div id="withdrawalPausedNotice" class="pause-notice hidden" role="status">
      <strong>Withdrawals temporarily unavailable</strong>
      We have temporarily paused new withdrawal requests while we review and improve our payout process. Your wallet balance and transaction records remain available. Please check back later for updates.
     </div>
+
     <div id="withdrawalForm">
      <p class="muted">Request a withdrawal of eligible deposited funds to your Mobile Money account.</p>
+
      <div class="notice">
       <div class="row-between">
        <span>Withdrawable balance</span>
        <strong id="withdrawPageBalance">GH₵0.00</strong>
       </div>
      </div>
+
      <label for="withdrawAmount">Withdrawal Amount (GH₵)</label>
      <input id="withdrawAmount" type="number" min="0.01" step="0.01" placeholder="Enter amount">
+
      <label for="withdrawNetwork">Mobile Money Network</label>
      <select id="withdrawNetwork">
       <option value="">Select network</option>
@@ -222,13 +254,17 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
       <option value="Telecel">Telecel Cash</option>
       <option value="AT">AirtelTigo Money</option>
      </select>
+
      <label for="withdrawPhone">Mobile Money Number</label>
      <input id="withdrawPhone" type="tel" maxlength="10" inputmode="numeric" placeholder="Example: 0241234567">
+
      <button class="btn btn-primary full" id="withdrawButton">Submit Withdrawal Request</button>
      <div id="withdrawMessage" class="status" aria-live="polite"></div>
+
      <div class="notice">Withdrawal requests require administrator approval. Funds are reserved when a request is submitted. Rejected requests are refunded to your withdrawable wallet balance.</div>
     </div>
    </div>
+
    <div class="card">
     <div class="row-between">
      <h3>My Withdrawal Requests</h3>
@@ -261,16 +297,19 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
     </div>
 
     <div class="notice">Total referral earnings: <strong id="totalReferralEarned">GH₵0.00</strong></div>
+
     <label for="referralCode">Your referral code</label>
     <div class="row-between">
      <input id="referralCode" readonly placeholder="Loading referral code">
      <button class="btn btn-light" id="copyReferral" type="button">Copy</button>
     </div>
+
     <label for="referralLink">Your referral link</label>
     <div class="row-between">
      <input id="referralLink" readonly placeholder="Loading referral link">
      <button class="btn btn-light" id="copyReferralLink" type="button">Copy</button>
     </div>
+
     <div class="notice">
      <strong>How to earn:</strong><br>
      1. Share your referral link with friends.<br>
@@ -279,9 +318,11 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
      4. You receive GH₵1.00 in referral rewards.<br><br>
      Referral rewards can be used for JickBoost services but cannot be withdrawn.
     </div>
+
     <button class="btn btn-light full" id="refreshReferrals" type="button">Refresh Referral Dashboard</button>
     <div id="referralMessage" class="status" aria-live="polite"></div>
    </div>
+
    <div class="card">
     <h3>My Referrals</h3>
     <p class="muted">Track the customers who registered using your referral code.</p>
@@ -313,6 +354,7 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
     <div class="notice">Your account information is managed securely through your JickBoost login.</div>
    </div>
   </section>
+
  </div>
 </main>
 
@@ -343,6 +385,48 @@ function escapeHTML(value){
  })[character]);
 }
 
+/* SERVICE CATEGORY LOGOS */
+const CATEGORY_LOGOS={
+ "TikTok":"https://cdn.simpleicons.org/tiktok/000000",
+ "YouTube":"https://cdn.simpleicons.org/youtube/FF0000",
+ "Instagram":"https://cdn.simpleicons.org/instagram/E4405F",
+ "Facebook":"https://cdn.simpleicons.org/facebook/0866FF",
+ "Telegram":"https://cdn.simpleicons.org/telegram/26A5E4",
+ "Google Play Store":"https://cdn.simpleicons.org/googleplay/414141",
+ "Audiomack":"https://cdn.simpleicons.org/audiomack/FFA200",
+ "X":"https://cdn.simpleicons.org/x/000000",
+ "Other Services":"https://cdn.simpleicons.org/internetarchive/7047D7"
+};
+
+const CATEGORIES=[
+ "TikTok",
+ "YouTube",
+ "Instagram",
+ "Facebook",
+ "Telegram",
+ "Google Play Store",
+ "Audiomack",
+ "X",
+ "Other Services"
+];
+
+function renderCategories(){
+ $("categoryGrid").innerHTML=CATEGORIES.map(category=>{
+  const logo=CATEGORY_LOGOS[category];
+
+  return `
+   <div class="category">
+    <img
+     src="${logo}"
+     alt="${escapeHTML(category)} logo"
+     loading="lazy"
+     onerror="this.style.display='none'"
+    >
+    <span>${escapeHTML(category)}</span>
+   </div>`;
+ }).join("");
+}
+
 /* The regular balance and referral balance are separate spendable portions. */
 function totalWalletBalance(){
  return Number(wallet?.balance||0)+Number(wallet?.referral_balance||0);
@@ -352,9 +436,11 @@ function showPage(page){
  document.querySelectorAll(".page").forEach(element=>{
   element.classList.toggle("active",element.id===page);
  });
+
  document.querySelectorAll("#navigation button").forEach(button=>{
   button.classList.toggle("active",button.dataset.page===page);
  });
+
  if(page==="referrals")loadReferralDashboard();
  if(page==="withdraw")loadWithdrawals();
  if(page==="orders")loadOrders();
@@ -386,25 +472,30 @@ function updateWithdrawalInterface(){
 async function loadWithdrawalAvailability(){
  withdrawalsEnabled=false;
  updateWithdrawalInterface();
+
  try{
   const response=await fetch("/api/info",{method:"GET",cache:"no-store"});
   if(!response.ok)throw new Error("Could not check withdrawal availability.");
+
   const result=await response.json();
   withdrawalsEnabled=result.success===true&&result.withdrawals_enabled===true;
  }catch(error){
   console.error("Withdrawal availability:",error);
   withdrawalsEnabled=false;
  }
+
  updateWithdrawalInterface();
 }
 
 /* ACCOUNT */
 async function loadAccount(){
  const {data,error}=await db.auth.getSession();
+
  if(error||!data.session){
   location.replace("/login.html");
   return;
  }
+
  currentSession=data.session;
  currentUser=data.session.user;
 
@@ -413,6 +504,7 @@ async function loadAccount(){
 
  const name=currentUser.user_metadata?.full_name||
   currentUser.user_metadata?.name||"Customer";
+
  $("customerName").textContent=name;
  $("profileName").value=name;
 
@@ -443,12 +535,14 @@ async function loadWallet(){
  }
 
  wallet=data||{};
+
  $("balance").textContent=money(totalWalletBalance());
  $("withdrawable").textContent=money(wallet.withdrawable_balance);
  $("referralBalance").textContent=money(wallet.referral_balance);
  $("withdrawPageBalance").textContent=money(wallet.withdrawable_balance);
  $("referralPageBalance").textContent=money(wallet.referral_balance);
  $("referralCode").value=String(wallet.referral_code||"").trim()||"Not assigned";
+
  updateOrderCalculation();
 }
 
@@ -456,16 +550,21 @@ async function loadWallet(){
 async function loadServices(){
  const container=$("serviceList");
  const selector=$("orderService");
+
+ renderCategories();
+
  container.textContent="Loading services...";
  selector.innerHTML='<option value="">Loading services...</option>';
 
  try{
   const response=await fetch("/api/services");
   const result=await response.json();
+
   if(!response.ok||!result.success)
    throw new Error(result.message||"Unable to load services.");
 
   availableServices=result.services||[];
+
   if(!availableServices.length){
    selector.innerHTML='<option value="">No services available</option>';
    container.innerHTML='<div class="empty">No active services available.</div>';
@@ -479,21 +578,41 @@ async function loadServices(){
      ${escapeHTML(service.name)} - ${money(service.price_per_1000)} per 1,000
     </option>`).join("");
 
-  container.innerHTML=availableServices.map(service=>`
-   <div class="service">
-    <h4>${escapeHTML(service.name)}</h4>
-    <div class="muted">${escapeHTML(service.category)}</div>
-    <p>${escapeHTML(service.description||"Service details coming soon.")}</p>
-    <div class="service-price">${money(service.price_per_1000)} per 1,000</div>
-    <div class="muted">
-     Minimum: ${Number(service.min_quantity).toLocaleString()}
-     · Maximum: ${Number(service.max_quantity).toLocaleString()}
-    </div>
-    <button class="btn btn-light full" type="button"
-     data-service-id="${escapeHTML(service.id)}">Order This Service</button>
-   </div>`).join("");
+  container.innerHTML=availableServices.map(service=>{
+   const categoryLogo=CATEGORY_LOGOS[service.category]||CATEGORY_LOGOS["Other Services"];
+
+   return `
+    <div class="service">
+     <div style="display:flex;align-items:center;gap:9px;margin-bottom:8px">
+      <img
+       src="${categoryLogo}"
+       alt=""
+       style="width:24px;height:24px;object-fit:contain"
+       loading="lazy"
+       onerror="this.style.display='none'"
+      >
+      <div>
+       <h4>${escapeHTML(service.name)}</h4>
+       <div class="muted">${escapeHTML(service.category)}</div>
+      </div>
+     </div>
+
+     <p>${escapeHTML(service.description||"Service details coming soon.")}</p>
+
+     <div class="service-price">${money(service.price_per_1000)} per 1,000</div>
+
+     <div class="muted">
+      Minimum: ${Number(service.min_quantity).toLocaleString()}
+      · Maximum: ${Number(service.max_quantity).toLocaleString()}
+     </div>
+
+     <button class="btn btn-light full" type="button"
+      data-service-id="${escapeHTML(service.id)}">Order This Service</button>
+    </div>`;
+  }).join("");
 
   updateOrderCalculation();
+
  }catch(error){
   container.textContent=error.message;
   selector.innerHTML='<option value="">Could not load services</option>';
@@ -503,8 +622,10 @@ async function loadServices(){
 $("serviceList").addEventListener("click",event=>{
  const button=event.target.closest("button[data-service-id]");
  if(!button)return;
+
  $("orderService").value=button.dataset.serviceId;
  $("orderService").dispatchEvent(new Event("change"));
+
  showPage("services");
  $("orderQuantity").focus();
 });
@@ -519,6 +640,7 @@ function getSelectedService(){
 function updateOrderCalculation(){
  const service=getSelectedService();
  const quantity=Number($("orderQuantity").value);
+
  $("orderWalletBalance").textContent=money(totalWalletBalance());
 
  if(!service){
@@ -529,12 +651,14 @@ function updateOrderCalculation(){
 
  const rate=Number(service.price_per_1000);
  const total=quantity>0?quantity*rate/1000:0;
+
  $("orderRate").textContent=money(rate);
  $("orderTotal").textContent=money(total);
 }
 
 $("orderService").addEventListener("change",()=>{
  const service=getSelectedService();
+
  if(service){
   $("orderQuantity").min=service.min_quantity;
   $("orderQuantity").max=service.max_quantity;
@@ -542,8 +666,10 @@ $("orderService").addEventListener("change",()=>{
  }else{
   $("orderQuantity").value="";
  }
+
  updateOrderCalculation();
 });
+
 $("orderQuantity").addEventListener("input",updateOrderCalculation);
 
 /* PLACE ORDER */
@@ -553,30 +679,36 @@ async function placeCustomerOrder(){
  const service=getSelectedService();
  const target=$("orderTarget").value.trim();
  const quantity=Number($("orderQuantity").value);
+
  message.textContent="";
 
  if(!currentSession?.access_token){
   message.textContent="Please log in again.";
   return;
  }
+
  if(!service){
   message.textContent="Please select a service.";
   return;
  }
+
  if(!target||target.length<2||target.length>1000){
   message.textContent="Please enter a valid username or link.";
   return;
  }
+
  if(!Number.isSafeInteger(quantity)){
   message.textContent="Enter a valid whole-number quantity.";
   return;
  }
+
  if(quantity<Number(service.min_quantity)||quantity>Number(service.max_quantity)){
   message.textContent=`Quantity must be between ${service.min_quantity} and ${service.max_quantity}.`;
   return;
  }
 
  const total=Math.round(quantity*Number(service.price_per_1000)/1000*100)/100;
+
  if(totalWalletBalance()<total){
   message.textContent="Insufficient wallet balance. Please add funds.";
   return;
@@ -601,19 +733,27 @@ async function placeCustomerOrder(){
     quantity
    })
   });
+
   const result=await response.json();
+
   if(!response.ok||!result.success)
    throw new Error(result.message||"Could not place your order.");
 
   const order=result.order||{};
+
   message.textContent=`Order placed successfully! Order ID: ${order.order_id||"Submitted"}. Total: ${money(order.amount)}.`;
+
   $("orderTarget").value="";
   $("orderQuantity").value="";
 
   await Promise.all([loadWallet(),loadOrders(),loadTransactions()]);
+
   showPage("orders");
+
   alert("Your order was placed successfully!\nOrder ID: "+(order.order_id||"Submitted")+"\nAmount: "+money(order.amount));
+
   updateOrderCalculation();
+
  }catch(error){
   message.textContent=error.message;
  }finally{
@@ -621,25 +761,31 @@ async function placeCustomerOrder(){
   button.textContent="Place Order";
  }
 }
+
 $("placeOrderButton").addEventListener("click",placeCustomerOrder);
 
 /* ORDER HISTORY */
 async function loadOrders(){
  const container=$("allOrders");
+
  container.textContent="Loading your orders...";
  $("recentOrders").textContent="Loading recent orders...";
 
  try{
   if(!currentSession?.access_token)throw new Error("Please log in again.");
+
   const response=await fetch("/api/orders/my",{
    method:"GET",
    headers:{"Authorization":"Bearer "+currentSession.access_token}
   });
+
   const result=await response.json();
+
   if(!response.ok||!result.success)
    throw new Error(result.message||"Unable to load orders.");
 
   const orders=result.orders||[];
+
   if(!orders.length){
    container.innerHTML='<div class="empty">You have no orders yet.</div>';
    $("recentOrders").innerHTML='<div class="empty">No orders yet.</div>';
@@ -657,8 +803,10 @@ async function loadOrders(){
     <div style="margin-top:5px">${money(order.amount)}</div>
     <div class="muted">${order.created_at?new Date(order.created_at).toLocaleString():""}</div>
    </div>`;
+
   container.innerHTML=orders.map(render).join("");
   $("recentOrders").innerHTML=orders.slice(0,3).map(render).join("");
+
  }catch(error){
   console.error("My orders error:",error);
   container.textContent="Unable to load orders: "+error.message;
@@ -669,6 +817,7 @@ async function loadOrders(){
 /* TRANSACTIONS */
 async function loadTransactions(){
  const container=$("allTransactions");
+
  const {data,error}=await db.from("wallet_transactions")
   .select("id,type,amount,description,status,reference,created_at")
   .eq("user_id",currentUser.id)
@@ -681,6 +830,7 @@ async function loadTransactions(){
   $("recentTransactions").textContent="Unable to load recent transactions.";
   return;
  }
+
  if(!data||!data.length){
   container.innerHTML='<div class="empty">No transactions yet.</div>';
   $("recentTransactions").innerHTML='<div class="empty">No transactions yet.</div>';
@@ -696,6 +846,7 @@ async function loadTransactions(){
    <div class="muted">${escapeHTML(item.description||"")}</div>
    <div class="muted">${escapeHTML(item.status||"")} · ${new Date(item.created_at).toLocaleString()}</div>
   </div>`;
+
  container.innerHTML=data.map(render).join("");
  $("recentTransactions").innerHTML=data.slice(0,3).map(render).join("");
 }
@@ -704,17 +855,21 @@ async function loadTransactions(){
 async function loadReferralDashboard(){
  const container=$("referralHistory");
  const message=$("referralMessage");
+
  container.textContent="Loading referrals...";
  message.textContent="";
 
  try{
   if(!currentSession?.access_token)throw new Error("Please log in again.");
+
   const response=await fetch("/api/referrals/my",{
    method:"GET",
    headers:{"Authorization":"Bearer "+currentSession.access_token},
    cache:"no-store"
   });
+
   const result=await response.json();
+
   if(!response.ok||!result.success)
    throw new Error(result.message||"Could not load referral information.");
 
@@ -728,9 +883,11 @@ async function loadReferralDashboard(){
   $("pendingReferrals").textContent=Number(stats.pending_referrals||0);
   $("successfulReferrals").textContent=Number(stats.successful_referrals||0);
   $("totalReferralEarned").textContent=money(stats.total_earned);
+
   $("referralLink").value=code
    ?"https://jickboost.onrender.com/register.html?ref="+encodeURIComponent(code)
    :"Not assigned";
+
   $("referralBalance").textContent=money(result.referral_balance);
 
   if(!referrals.length){
@@ -743,6 +900,7 @@ async function loadReferralDashboard(){
    const statusLabel=status==="rewarded"?"Successful":status==="pending"?"Pending":status;
    const date=item.created_at?new Date(item.created_at).toLocaleString():"Date unavailable";
    const reward=status==="rewarded"?money(item.reward_amount):"Not yet earned";
+
    return `
     <div class="list-item">
      <div class="row-between">
@@ -754,22 +912,26 @@ async function loadReferralDashboard(){
      ${item.rewarded_at?`<div class="muted">Rewarded: ${escapeHTML(new Date(item.rewarded_at).toLocaleString())}</div>`:""}
     </div>`;
   }).join("");
+
  }catch(error){
   console.error("Referral dashboard:",error);
   container.textContent="Unable to load referrals: "+error.message;
   message.textContent=error.message;
  }
 }
+
 $("refreshReferrals").addEventListener("click",loadReferralDashboard);
 
 /* BACHS DEPOSITS */
 $("depositButton").addEventListener("click",async()=>{
  const amount=Number($("depositAmount").value);
  const message=$("depositMessage");
+
  if(!Number.isFinite(amount)||amount<10){
   message.textContent="Minimum deposit is GH₵10.00.";
   return;
  }
+
  if(Math.round(amount*100)!==amount*100){
   message.textContent="Enter an amount with no more than two decimal places.";
   return;
@@ -788,12 +950,18 @@ $("depositButton").addEventListener("click",async()=>{
    },
    body:JSON.stringify({amount})
   });
+
   const result=await response.json();
+
   if(!response.ok||!result.success)
    throw new Error(result.message||"Could not create payment.");
-  if(!result.checkout_url)throw new Error("Payment checkout link was not returned.");
+
+  if(!result.checkout_url)
+   throw new Error("Payment checkout link was not returned.");
+
   message.textContent="Opening secure payment page...";
   location.href=result.checkout_url;
+
  }catch(error){
   message.textContent=error.message;
   $("depositButton").disabled=false;
@@ -804,18 +972,24 @@ $("depositButton").addEventListener("click",async()=>{
 /* WITHDRAWAL HISTORY */
 async function loadWithdrawals(){
  const container=$("withdrawalHistory");
+
  container.textContent="Loading withdrawal history...";
+
  try{
   if(!currentSession?.access_token)throw new Error("Please log in again.");
+
   const response=await fetch("/api/withdrawals/my",{
    method:"GET",
    headers:{"Authorization":"Bearer "+currentSession.access_token}
   });
+
   const result=await response.json();
+
   if(!response.ok||!result.success)
    throw new Error(result.message||"Unable to load withdrawal requests.");
 
   const requests=result.withdrawals||result.requests||[];
+
   if(!requests.length){
    container.innerHTML='<div class="empty">You have not made any withdrawal requests yet.</div>';
    return;
@@ -831,6 +1005,7 @@ async function loadWithdrawals(){
     <div class="muted">${request.created_at?new Date(request.created_at).toLocaleString():""}</div>
     ${request.admin_note?`<div class="notice">Admin note: ${escapeHTML(request.admin_note)}</div>`:""}
    </div>`).join("");
+
  }catch(error){
   console.error("Withdrawal history:",error);
   container.textContent=error.message;
@@ -840,6 +1015,7 @@ async function loadWithdrawals(){
 async function submitWithdrawal(){
  const button=$("withdrawButton");
  const message=$("withdrawMessage");
+
  await loadWithdrawalAvailability();
 
  if(!withdrawalsEnabled){
@@ -850,28 +1026,34 @@ async function submitWithdrawal(){
  const amount=Number($("withdrawAmount").value);
  const network=$("withdrawNetwork").value;
  const phone=$("withdrawPhone").value.trim();
+
  message.textContent="";
 
  if(!currentSession?.access_token){
   message.textContent="Please log in again.";
   return;
  }
+
  if(!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100){
   message.textContent="Enter a valid amount with no more than two decimal places.";
   return;
  }
+
  if(amount>Number(wallet?.withdrawable_balance||0)){
   message.textContent="Insufficient withdrawable balance.";
   return;
  }
+
  if(!["MTN","Telecel","AT"].includes(network)){
   message.textContent="Please select a valid network.";
   return;
  }
+
  if(!/^\d{10}$/.test(phone)){
   message.textContent="Enter a valid 10-digit Mobile Money number.";
   return;
  }
+
  if(!confirm(`Confirm withdrawal request?\n\nAmount: ${money(amount)}\nNetwork: ${network}\nNumber: ${phone}`))return;
 
  button.disabled=true;
@@ -887,15 +1069,20 @@ async function submitWithdrawal(){
    },
    body:JSON.stringify({amount,network,phone_number:phone})
   });
+
   const result=await response.json();
+
   if(!response.ok||!result.success)
    throw new Error(result.message||"Unable to submit withdrawal request.");
 
   message.textContent="Withdrawal request submitted successfully!";
+
   $("withdrawAmount").value="";
   $("withdrawNetwork").value="";
   $("withdrawPhone").value="";
+
   await Promise.all([loadWallet(),loadTransactions(),loadWithdrawals()]);
+
  }catch(error){
   console.error("Withdrawal submission:",error);
   message.textContent=error.message;
@@ -904,6 +1091,7 @@ async function submitWithdrawal(){
   button.textContent="Submit Withdrawal Request";
  }
 }
+
 $("withdrawButton").addEventListener("click",submitWithdrawal);
 $("refreshWithdrawals").addEventListener("click",loadWithdrawals);
 
@@ -913,6 +1101,7 @@ async function copyReferralText(value,successMessage){
   alert("This referral information is not available yet.");
   return;
  }
+
  try{
   await navigator.clipboard.writeText(value);
   alert(successMessage);
@@ -920,6 +1109,7 @@ async function copyReferralText(value,successMessage){
   alert("Copy was unsuccessful. Please select and copy the text manually.");
  }
 }
+
 $("copyReferral").addEventListener("click",()=>copyReferralText($("referralCode").value,"Referral code copied successfully!"));
 $("copyReferralLink").addEventListener("click",()=>copyReferralText($("referralLink").value,"Referral link copied successfully!"));
 
@@ -937,14 +1127,17 @@ db.auth.onAuthStateChange((event,session)=>{
 /* DASHBOARD STARTUP */
 async function startDashboard(){
  const params=new URLSearchParams(location.search);
+
  if(params.get("deposit")==="success"){
   history.replaceState({},document.title,"/dashboard.html");
   alert("Payment submitted. Your wallet will update after the server confirms the payment.");
  }
+
  if(params.get("deposit")==="cancelled"){
   history.replaceState({},document.title,"/dashboard.html");
   alert("Payment was cancelled. No deposit has been credited.");
  }
+
  try{
   await loadAccount();
  }catch(error){
@@ -952,7 +1145,9 @@ async function startDashboard(){
   $("loading").textContent="Could not load your dashboard. Please refresh.";
  }
 }
+
 startDashboard();
 </script>
+
 </body>
 </html>
