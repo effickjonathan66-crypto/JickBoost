@@ -10,6 +10,7 @@
 
 <style>
 *{box-sizing:border-box}
+
 body{
   margin:0;
   min-height:100vh;
@@ -21,6 +22,7 @@ body{
   background:#F5F3FA;
   color:#28233A
 }
+
 .container{
   width:100%;
   max-width:420px;
@@ -29,6 +31,7 @@ body{
   border-radius:18px;
   box-shadow:0 8px 30px #0000000d
 }
+
 .logo{
   color:#7047D7;
   font-size:28px;
@@ -36,26 +39,37 @@ body{
   text-align:center;
   margin-bottom:8px
 }
+
 .subtitle{
   text-align:center;
   color:#777;
   margin-bottom:25px;
   font-size:14px
 }
+
 h2{margin:0 0 20px;text-align:center}
+
 label{
   display:block;
   font-size:13px;
   font-weight:bold;
   margin:15px 0 7px
 }
+
 input{
   width:100%;
   padding:14px;
   border:1px solid #ddd;
   border-radius:9px;
-  font-size:15px
+  font-size:15px;
+  outline:none
 }
+
+input:focus{
+  border-color:#7047D7;
+  box-shadow:0 0 0 3px #7047D71A
+}
+
 button{
   width:100%;
   padding:14px;
@@ -66,26 +80,43 @@ button{
   cursor:pointer;
   margin-top:16px
 }
-button:disabled{opacity:.6}
+
+button:disabled{opacity:.6;cursor:not-allowed}
+
 .primary{background:#7047D7;color:white}
+
 .google{
   background:white;
   border:1px solid #ddd;
   color:#333
 }
+
 .message{
   font-size:13px;
   margin-top:14px;
   text-align:center;
-  line-height:1.5
+  line-height:1.5;
+  overflow-wrap:anywhere
 }
+
 .links{
   text-align:center;
   font-size:13px;
   margin-top:20px;
   line-height:2
 }
+
 a{color:#7047D7;text-decoration:none;font-weight:bold}
+
+.referral-note{
+  background:#F4F0FC;
+  color:#57438B;
+  border-radius:9px;
+  padding:11px;
+  font-size:12px;
+  line-height:1.5;
+  margin-bottom:15px
+}
 </style>
 </head>
 
@@ -96,6 +127,10 @@ a{color:#7047D7;text-decoration:none;font-weight:bold}
   <div class="subtitle">Grow your social media presence</div>
 
   <h2>Welcome Back</h2>
+
+  <div class="referral-note" id="referralNotice" hidden>
+    Your referral link has been received. Sign in or create your account to continue.
+  </div>
 
   <form id="loginForm">
 
@@ -154,34 +189,101 @@ const db = window.supabase.createClient(
 
 const $ = id => document.getElementById(id);
 
+const urlParams = new URLSearchParams(window.location.search);
+
+const referralCode = (
+  urlParams.get("ref") || ""
+).trim().toUpperCase();
+
+if (referralCode) {
+  $("referralNotice").hidden = false;
+}
+
 function showMessage(message, success = false) {
   $("message").textContent = message;
   $("message").style.color = success ? "#16803C" : "#C0392B";
 }
 
+// Attach a referral claim to a newly created Google account.
+// The backend must independently validate the referral code.
+async function attachGoogleReferral(session) {
+  if (!referralCode || !session || !session.user) {
+    return;
+  }
+
+  const user = session.user;
+
+  // Only attempt this for a recently created Google account.
+  const provider = user.app_metadata?.provider;
+
+  if (provider !== "google") {
+    return;
+  }
+
+  const createdAt = new Date(user.created_at).getTime();
+  const accountAge = Date.now() - createdAt;
+
+  // Do not attach a referral to an older existing account.
+  if (
+    !Number.isFinite(createdAt) ||
+    accountAge < 0 ||
+    accountAge > 15 * 60 * 1000
+  ) {
+    return;
+  }
+
+  // Do not overwrite an existing referral claim.
+  if (user.user_metadata?.referral_code) {
+    return;
+  }
+
+  if (!/^[A-Z0-9_-]{4,40}$/.test(referralCode)) {
+    return;
+  }
+
+  const { error } = await db.auth.updateUser({
+    data: {
+      referral_code: referralCode
+    }
+  });
+
+  if (error) {
+    console.error("Could not attach Google referral:", error);
+  }
+}
+
 async function redirectUser(session) {
+  // Process a referral claim before leaving the login page.
+  await attachGoogleReferral(session);
+
   const response = await fetch("/api/auth/me", {
     headers: {
       Authorization: "Bearer " + session.access_token
-    }
+    },
+    cache: "no-store"
   });
 
   const result = await response.json();
 
   if (!response.ok || !result.success) {
-    throw new Error(result.message || "Could not verify your account.");
+    throw new Error(
+      result.message || "Could not verify your account."
+    );
   }
 
   const user = result.user || {};
+
   const isAdmin =
     user.role === "admin" ||
     user.is_admin === true ||
     user.email?.toLowerCase() === "jonathaneffick158@gmail.com";
 
-  location.replace(isAdmin ? "/admin.html" : "/dashboard.html");
+  location.replace(
+    isAdmin ? "/admin.html" : "/dashboard.html"
+  );
 }
 
-// Check an existing session
+// Check an existing session.
 async function checkExistingSession() {
   try {
     const { data, error } = await db.auth.getSession();
@@ -193,15 +295,17 @@ async function checkExistingSession() {
     }
   } catch (error) {
     console.error(error);
+    showMessage(error.message || "Could not verify your session.");
   }
 }
 
-// Email and password login
+// Email and password login.
 $("loginForm").addEventListener("submit", async event => {
   event.preventDefault();
 
   $("loginButton").disabled = true;
   $("loginButton").textContent = "Logging in...";
+
   showMessage("Checking your account...", true);
 
   try {
@@ -216,29 +320,43 @@ $("loginForm").addEventListener("submit", async event => {
     if (error) throw error;
 
     if (!data.session) {
-      throw new Error("Login succeeded but no session was returned.");
+      throw new Error(
+        "Login succeeded but no session was returned."
+      );
     }
 
     showMessage("Login successful. Redirecting...", true);
+
     await redirectUser(data.session);
 
   } catch (error) {
     showMessage(error.message || "Login failed.");
+
     $("loginButton").disabled = false;
     $("loginButton").textContent = "Login";
   }
 });
 
-// Google OAuth
+// Google OAuth.
 $("googleButton").addEventListener("click", async () => {
   $("googleButton").disabled = true;
   $("googleButton").textContent = "Connecting...";
 
   try {
+    const redirectUrl = new URL(
+      "/login.html",
+      window.location.origin
+    );
+
+    // Preserve the referral code through Google's redirect.
+    if (referralCode) {
+      redirectUrl.searchParams.set("ref", referralCode);
+    }
+
     const { error } = await db.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: window.location.origin + "/login.html"
+        redirectTo: redirectUrl.toString()
       }
     });
 
@@ -246,19 +364,23 @@ $("googleButton").addEventListener("click", async () => {
 
   } catch (error) {
     showMessage(error.message || "Google login failed.");
+
     $("googleButton").disabled = false;
     $("googleButton").textContent = "Continue with Google";
   }
 });
 
-// Handle OAuth return and existing login
-db.auth.onAuthStateChange(async (event, session) => {
+// Handle OAuth return.
+db.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_IN" && session) {
-    try {
-      await redirectUser(session);
-    } catch (error) {
-      showMessage(error.message);
-    }
+    // Run outside the Supabase auth callback.
+    setTimeout(async () => {
+      try {
+        await redirectUser(session);
+      } catch (error) {
+        showMessage(error.message || "Could not verify your account.");
+      }
+    }, 0);
   }
 });
 
