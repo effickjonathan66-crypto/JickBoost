@@ -1,3 +1,4 @@
+
 require("dotenv").config();
 
 const express = require("express");
@@ -13,9 +14,6 @@ const PORT = process.env.PORT || 3000;
 const BACHS_API_URL = "https://api.bachs.io";
 const MIN_DEPOSIT = 10;
 
-// WITHDRAWAL CONTROL
-// false = temporarily pause new withdrawal requests
-// true = allow new withdrawal requests again
 const WITHDRAWALS_ENABLED = false;
 
 const ADMIN_EMAIL = "jonathaneffick158@gmail.com";
@@ -26,6 +24,9 @@ const ALLOWED_CATEGORIES = [
   "Instagram",
   "Facebook",
   "Telegram",
+  "Google Play Store",
+  "Audiomack",
+  "X",
   "Other Services"
 ];
 
@@ -41,7 +42,6 @@ app.use(helmet({
 
 app.use(cors());
 
-// Preserve raw body for Bachs webhook signature verification.
 app.use(express.json({
   limit: "100kb",
   type: req => req.path !== "/api/webhooks/bachs"
@@ -919,9 +919,6 @@ app.post(
   authenticateUser,
   async (req, res) => {
 
-    // Stop new withdrawal requests while payouts are unavailable.
-    // This check happens BEFORE any wallet funds can be reserved.
-
     if (!WITHDRAWALS_ENABLED) {
       return res.status(503).json({
         success: false,
@@ -1177,7 +1174,6 @@ app.patch(
           });
         }
 
-        // A withdrawal request ID is not proof of a MoMo payment.
         if (paymentReference.toLowerCase() === id.toLowerCase()) {
           return res.status(400).json({
             success: false,
@@ -1682,7 +1678,6 @@ app.get("/api/info", (req, res) => {
   });
 });
 
-
 // --------------------------------------------------
 // CUSTOMER: MY REFERRAL DASHBOARD
 // --------------------------------------------------
@@ -1695,7 +1690,6 @@ app.get(
       const supabase = req.supabase;
       const userId = req.user.id;
 
-      // Get the customer's referral code and wallet balance.
       const { data: wallet, error: walletError } = await supabase
         .from("wallets")
         .select("referral_code, referral_balance")
@@ -1711,7 +1705,6 @@ app.get(
         });
       }
 
-      // Only retrieve referrals belonging to this referrer.
       const { data: referrals, error: referralError } = await supabase
         .from("referrals")
         .select(`
@@ -1752,12 +1745,8 @@ app.get(
 
       return res.json({
         success: true,
-
         referral_code: wallet?.referral_code || null,
-
-        referral_balance: Number(
-          wallet?.referral_balance || 0
-        ),
+        referral_balance: Number(wallet?.referral_balance || 0),
 
         statistics: {
           total_referrals: records.length,
