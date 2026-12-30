@@ -1682,6 +1682,110 @@ app.get("/api/info", (req, res) => {
   });
 });
 
+
+// --------------------------------------------------
+// CUSTOMER: MY REFERRAL DASHBOARD
+// --------------------------------------------------
+
+app.get(
+  "/api/referrals/my",
+  authenticateUser,
+  async (req, res) => {
+    try {
+      const supabase = req.supabase;
+      const userId = req.user.id;
+
+      // Get the customer's referral code and wallet balance.
+      const { data: wallet, error: walletError } = await supabase
+        .from("wallets")
+        .select("referral_code, referral_balance")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (walletError) {
+        logSupabaseError("Referral wallet error:", walletError);
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not load referral wallet"
+        });
+      }
+
+      // Only retrieve referrals belonging to this referrer.
+      const { data: referrals, error: referralError } = await supabase
+        .from("referrals")
+        .select(`
+          id,
+          status,
+          reward_amount,
+          created_at,
+          rewarded_at,
+          qualifying_order_id
+        `)
+        .eq("referrer_user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(200);
+
+      if (referralError) {
+        logSupabaseError("Referral history error:", referralError);
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not load referral history"
+        });
+      }
+
+      const records = referrals || [];
+
+      const pending = records.filter(
+        item => item.status === "pending"
+      );
+
+      const rewarded = records.filter(
+        item => item.status === "rewarded"
+      );
+
+      const totalEarned = rewarded.reduce(
+        (sum, item) => sum + Number(item.reward_amount || 0),
+        0
+      );
+
+      return res.json({
+        success: true,
+
+        referral_code: wallet?.referral_code || null,
+
+        referral_balance: Number(
+          wallet?.referral_balance || 0
+        ),
+
+        statistics: {
+          total_referrals: records.length,
+          pending_referrals: pending.length,
+          successful_referrals: rewarded.length,
+          total_earned: Math.round(totalEarned * 100) / 100
+        },
+
+        referrals: records.map(item => ({
+          id: item.id,
+          status: item.status,
+          reward_amount: Number(item.reward_amount || 0),
+          created_at: item.created_at,
+          rewarded_at: item.rewarded_at
+        }))
+      });
+
+    } catch (error) {
+      console.error("Referral dashboard error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not load referral information"
+      });
+    }
+  }
+);
+
 // --------------------------------------------------
 // UNKNOWN API ROUTES
 // --------------------------------------------------
