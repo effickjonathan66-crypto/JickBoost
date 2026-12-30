@@ -10,6 +10,7 @@
 
 <style>
 *{box-sizing:border-box}
+
 body{
   margin:0;
   min-height:100vh;
@@ -21,14 +22,16 @@ body{
   background:#F5F3FA;
   color:#28233A
 }
+
 .container{
   width:100%;
   max-width:430px;
-  background:white;
+  background:#fff;
   padding:28px;
   border-radius:18px;
   box-shadow:0 8px 30px #0000000d
 }
+
 .logo{
   color:#7047D7;
   font-size:28px;
@@ -36,26 +39,41 @@ body{
   text-align:center;
   margin-bottom:8px
 }
+
 .subtitle{
   text-align:center;
   color:#777;
   font-size:14px;
   margin-bottom:25px
 }
+
 h2{text-align:center;margin:0 0 20px}
+
 label{
   display:block;
   font-size:13px;
   font-weight:bold;
   margin:15px 0 7px
 }
+
 input{
   width:100%;
   padding:14px;
   border:1px solid #ddd;
   border-radius:9px;
-  font-size:15px
+  font-size:15px;
+  outline:none;
+  background:#fff;
+  color:#28233A
 }
+
+input:focus{
+  border-color:#7047D7;
+  box-shadow:0 0 0 3px #7047D71A
+}
+
+input::placeholder{color:#aaa}
+
 button{
   width:100%;
   padding:14px;
@@ -66,13 +84,17 @@ button{
   cursor:pointer;
   margin-top:16px
 }
-button:disabled{opacity:.6}
+
+button:disabled{opacity:.6;cursor:not-allowed}
+
 .primary{background:#7047D7;color:white}
+
 .google{
   background:white;
   border:1px solid #ddd;
   color:#333
 }
+
 .message{
   font-size:13px;
   margin-top:14px;
@@ -80,13 +102,16 @@ button:disabled{opacity:.6}
   line-height:1.6;
   overflow-wrap:anywhere
 }
+
 .links{
   text-align:center;
   font-size:13px;
   margin-top:20px;
   line-height:2
 }
+
 a{color:#7047D7;text-decoration:none;font-weight:bold}
+
 .note{
   background:#F4F0FC;
   color:#57438B;
@@ -95,6 +120,16 @@ a{color:#7047D7;text-decoration:none;font-weight:bold}
   font-size:12px;
   line-height:1.5;
   margin-top:15px
+}
+
+.referral-note{
+  background:#F4F0FC;
+  color:#57438B;
+  border-radius:9px;
+  padding:11px;
+  font-size:12px;
+  line-height:1.5;
+  margin-top:8px
 }
 </style>
 </head>
@@ -148,6 +183,20 @@ a{color:#7047D7;text-decoration:none;font-weight:bold}
       required
     >
 
+    <label for="referralCode">Referral Code (Optional)</label>
+    <input
+      id="referralCode"
+      type="text"
+      placeholder="Enter your friend's referral code"
+      maxlength="40"
+      autocomplete="off"
+      style="text-transform:uppercase"
+    >
+
+    <div class="referral-note">
+      Have a friend's JickBoost referral code? Enter it here when creating your account.
+    </div>
+
     <button class="primary" id="registerButton" type="submit">
       Create Account
     </button>
@@ -195,6 +244,17 @@ function showMessage(message, success = false) {
   $("message").style.color = success ? "#16803C" : "#C0392B";
 }
 
+// Pre-fill referral code when a customer opens a referral link.
+// Example: /register.html?ref=JICK90E2312
+const urlParams = new URLSearchParams(window.location.search);
+const incomingReferral = (
+  urlParams.get("ref") || ""
+).trim().toUpperCase();
+
+if (incomingReferral) {
+  $("referralCode").value = incomingReferral;
+}
+
 // Email registration
 $("registerForm").addEventListener("submit", async event => {
   event.preventDefault();
@@ -203,6 +263,7 @@ $("registerForm").addEventListener("submit", async event => {
   const email = $("email").value.trim();
   const password = $("password").value;
   const confirmPassword = $("confirmPassword").value;
+  const referralCode = $("referralCode").value.trim().toUpperCase();
 
   if (fullname.length < 2) {
     showMessage("Please enter your full name.");
@@ -229,7 +290,8 @@ $("registerForm").addEventListener("submit", async event => {
       password,
       options: {
         data: {
-          full_name: fullname
+          full_name: fullname,
+          referral_code: referralCode || null
         },
         emailRedirectTo: window.location.origin + "/login.html"
       }
@@ -263,14 +325,26 @@ $("registerForm").addEventListener("submit", async event => {
 
 // Google registration
 $("googleButton").addEventListener("click", async () => {
+  const referralCode = $("referralCode").value.trim().toUpperCase();
+
   $("googleButton").disabled = true;
   $("googleButton").textContent = "Connecting...";
 
   try {
+    // Preserve the referral code in the OAuth return URL.
+    const redirectUrl = new URL(
+      "/login.html",
+      window.location.origin
+    );
+
+    if (referralCode) {
+      redirectUrl.searchParams.set("ref", referralCode);
+    }
+
     const { error } = await db.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: window.location.origin + "/login.html"
+        redirectTo: redirectUrl.toString()
       }
     });
 
