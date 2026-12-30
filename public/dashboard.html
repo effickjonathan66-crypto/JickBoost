@@ -51,6 +51,8 @@ label{display:block;font-size:13px;font-weight:bold;margin:13px 0 7px}
 .status{font-size:13px;margin-top:12px;line-height:1.5;overflow-wrap:anywhere}
 .empty{text-align:center;color:#888;padding:20px 5px;font-size:13px}
 .notice{background:#F4F0FC;padding:13px;border-radius:10px;color:#57438B;font-size:12px;line-height:1.6;margin-top:12px}
+.pause-notice{background:#FFF4E5;border:1px solid #F1D5A9;color:#79521A;padding:15px;border-radius:11px;font-size:13px;line-height:1.6;margin-bottom:15px}
+.pause-notice strong{display:block;font-size:15px;margin-bottom:5px}
 table{width:100%;border-collapse:collapse;font-size:12px}
 th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #eee}
 .table-wrap{overflow-x:auto}
@@ -99,12 +101,10 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
     <div class="stat-label">Total Wallet Balance</div>
     <div class="stat-value" id="balance">GH₵0.00</div>
    </div>
-
    <div class="card stat-card">
     <div class="stat-label">Withdrawable Balance</div>
     <div class="stat-value" id="withdrawable">GH₵0.00</div>
    </div>
-
    <div class="card stat-card">
     <div class="stat-label">Referral Rewards</div>
     <div class="stat-value" id="referralBalance">GH₵0.00</div>
@@ -148,7 +148,6 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
 
   <!-- SERVICES -->
   <section class="page" id="services">
-
    <div class="card order-form">
     <h3>Place a New Order</h3>
     <p class="muted">Select a service, enter your target and choose your quantity.</p>
@@ -159,38 +158,28 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
     </select>
 
     <label for="orderTarget">Username or Profile Link</label>
-    <input id="orderTarget" type="text"
-     placeholder="Enter username or profile link"
-     maxlength="1000">
+    <input id="orderTarget" type="text" placeholder="Enter username or profile link" maxlength="1000">
 
     <label for="orderQuantity">Quantity</label>
-    <input id="orderQuantity" type="number"
-     min="1" step="1"
-     placeholder="Select a service first">
+    <input id="orderQuantity" type="number" min="1" step="1" placeholder="Select a service first">
 
     <div class="notice">
      <div class="row-between">
       <span>Price per 1,000</span>
       <strong id="orderRate">GH₵0.00</strong>
      </div>
-
      <div class="row-between" style="margin-top:10px">
       <span>Estimated total</span>
       <strong class="order-total" id="orderTotal">GH₵0.00</strong>
      </div>
-
      <div class="row-between" style="margin-top:10px">
       <span>Your wallet balance</span>
       <strong id="orderWalletBalance">GH₵0.00</strong>
      </div>
     </div>
 
-    <button class="btn btn-primary full" id="placeOrderButton">
-     Place Order
-    </button>
-
+    <button class="btn btn-primary full" id="placeOrderButton">Place Order</button>
     <div id="orderMessage" class="status" aria-live="polite"></div>
-
     <div class="muted" style="margin-top:12px">
      Orders are submitted for manual processing. Delivery is not automatic yet.
     </div>
@@ -199,7 +188,6 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
    <div class="card">
     <h3>Explore Services</h3>
     <p class="muted">Browse the available social media service catalogue.</p>
-
     <div class="service-grid">
      <div class="category">TikTok</div>
      <div class="category">YouTube</div>
@@ -208,10 +196,7 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
      <div class="category">Telegram</div>
      <div class="category">Other Services</div>
     </div>
-
-    <div id="serviceList" style="margin-top:15px">
-     Loading services...
-    </div>
+    <div id="serviceList" style="margin-top:15px">Loading services...</div>
    </div>
   </section>
 
@@ -235,59 +220,64 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
 
   <!-- WITHDRAW -->
   <section class="page" id="withdraw">
-   <div class="card">
-    <h3>Withdraw Funds</h3>
-    <p class="muted">
-     Request a withdrawal of eligible deposited funds to your Mobile Money account.
-    </p>
 
-    <div class="notice">
-     <div class="row-between">
-      <span>Withdrawable balance</span>
-      <strong id="withdrawPageBalance">GH₵0.00</strong>
-     </div>
+   <div class="card">
+
+    <h3>Withdraw Funds</h3>
+
+    <div id="withdrawalPausedNotice" class="pause-notice hidden" role="status">
+     <strong>Withdrawals temporarily unavailable</strong>
+     We have temporarily paused new withdrawal requests while we review and improve our payout process.
+     Your wallet balance and transaction records remain available.
+     Please check back later for updates.
     </div>
 
-    <label for="withdrawAmount">Withdrawal Amount (GH₵)</label>
-    <input id="withdrawAmount" type="number"
-     min="0.01" step="0.01"
-     placeholder="Enter amount">
+    <div id="withdrawalForm">
 
-    <label for="withdrawNetwork">Mobile Money Network</label>
-    <select id="withdrawNetwork">
-     <option value="">Select network</option>
-     <option value="MTN">MTN Mobile Money</option>
-     <option value="Telecel">Telecel Cash</option>
-     <option value="AT">AirtelTigo Money</option>
-    </select>
+     <p class="muted">
+      Request a withdrawal of eligible deposited funds to your Mobile Money account.
+     </p>
 
-    <label for="withdrawPhone">Mobile Money Number</label>
-    <input id="withdrawPhone" type="tel"
-     maxlength="10" inputmode="numeric"
-     placeholder="Example: 0241234567">
+     <div class="notice">
+      <div class="row-between">
+       <span>Withdrawable balance</span>
+       <strong id="withdrawPageBalance">GH₵0.00</strong>
+      </div>
+     </div>
 
-    <button class="btn btn-primary full" id="withdrawButton">
-     Submit Withdrawal Request
-    </button>
+     <label for="withdrawAmount">Withdrawal Amount (GH₵)</label>
+     <input id="withdrawAmount" type="number" min="0.01" step="0.01" placeholder="Enter amount">
 
-    <div id="withdrawMessage" class="status" aria-live="polite"></div>
+     <label for="withdrawNetwork">Mobile Money Network</label>
+     <select id="withdrawNetwork">
+      <option value="">Select network</option>
+      <option value="MTN">MTN Mobile Money</option>
+      <option value="Telecel">Telecel Cash</option>
+      <option value="AT">AirtelTigo Money</option>
+     </select>
 
-    <div class="notice">
-     Withdrawal requests require administrator approval. Funds are reserved when a request is submitted. Rejected requests are refunded to your withdrawable wallet balance.
+     <label for="withdrawPhone">Mobile Money Number</label>
+     <input id="withdrawPhone" type="tel" maxlength="10" inputmode="numeric" placeholder="Example: 0241234567">
+
+     <button class="btn btn-primary full" id="withdrawButton">
+      Submit Withdrawal Request
+     </button>
+
+     <div id="withdrawMessage" class="status" aria-live="polite"></div>
+
+     <div class="notice">
+      Withdrawal requests require administrator approval. Funds are reserved when a request is submitted. Rejected requests are refunded to your withdrawable wallet balance.
+     </div>
+
     </div>
    </div>
 
    <div class="card">
     <div class="row-between">
      <h3>My Withdrawal Requests</h3>
-     <button class="btn btn-light" id="refreshWithdrawals" type="button">
-      Refresh
-     </button>
+     <button class="btn btn-light" id="refreshWithdrawals" type="button">Refresh</button>
     </div>
-
-    <div id="withdrawalHistory" class="empty">
-     Loading withdrawal history...
-    </div>
+    <div id="withdrawalHistory" class="empty">Loading withdrawal history...</div>
    </div>
   </section>
 
@@ -336,10 +326,8 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
     <h3>My Profile</h3>
     <label for="profileEmail">Email address</label>
     <input id="profileEmail" readonly>
-
     <label for="profileName">Full name</label>
     <input id="profileName" readonly>
-
     <div class="notice">
      Your account information is managed securely through your JickBoost login.
     </div>
@@ -371,6 +359,10 @@ let currentUser = null;
 let currentSession = null;
 let wallet = null;
 let availableServices = [];
+
+// Fail closed: withdrawals stay disabled unless the server
+// explicitly confirms that they are enabled.
+let withdrawalsEnabled = false;
 
 function money(value){
  const number = Number(value || 0);
@@ -409,6 +401,58 @@ document.querySelectorAll("[data-go]").forEach(button=>{
 });
 
 // --------------------------------------------------
+// WITHDRAWAL AVAILABILITY
+// --------------------------------------------------
+
+function updateWithdrawalInterface(){
+ const pausedNotice=$("withdrawalPausedNotice");
+ const withdrawalForm=$("withdrawalForm");
+
+ if(!withdrawalsEnabled){
+  pausedNotice.classList.remove("hidden");
+  withdrawalForm.classList.add("hidden");
+
+  $("withdrawMessage").textContent=
+   "New withdrawal requests are temporarily paused.";
+
+ }else{
+  pausedNotice.classList.add("hidden");
+  withdrawalForm.classList.remove("hidden");
+  $("withdrawMessage").textContent="";
+ }
+}
+
+async function loadWithdrawalAvailability(){
+ // Keep the form disabled unless the server explicitly
+ // returns withdrawals_enabled: true.
+ withdrawalsEnabled=false;
+ updateWithdrawalInterface();
+
+ try{
+  const response=await fetch("/api/info",{
+   method:"GET",
+   cache:"no-store"
+  });
+
+  if(!response.ok){
+   throw new Error("Could not check withdrawal availability.");
+  }
+
+  const result=await response.json();
+
+  withdrawalsEnabled=
+   result.success===true &&
+   result.withdrawals_enabled===true;
+
+ }catch(error){
+  console.error("Withdrawal availability:",error);
+  withdrawalsEnabled=false;
+ }
+
+ updateWithdrawalInterface();
+}
+
+// --------------------------------------------------
 // ACCOUNT
 // --------------------------------------------------
 
@@ -442,7 +486,8 @@ async function loadAccount(){
   loadServices(),
   loadOrders(),
   loadTransactions(),
-  loadWithdrawals()
+  loadWithdrawals(),
+  loadWithdrawalAvailability()
  ]);
 }
 
@@ -475,9 +520,9 @@ async function loadWallet(){
   money(wallet.referral_balance);
 
  $("referralCode").value =
- String(wallet.referral_code || "").trim() || "Not assigned";
+  String(wallet.referral_code || "").trim() || "Not assigned";
 
-$("referralCode").readOnly = true;
+ $("referralCode").readOnly=true;
 
  updateOrderCalculation();
 }
@@ -606,10 +651,7 @@ $("orderService").addEventListener("change",()=>{
  updateOrderCalculation();
 });
 
-$("orderQuantity").addEventListener(
- "input",
- updateOrderCalculation
-);
+$("orderQuantity").addEventListener("input",updateOrderCalculation);
 
 // --------------------------------------------------
 // CUSTOMER PLACE ORDER
@@ -659,8 +701,7 @@ async function placeCustomerOrder(){
  )/100;
 
  if(Number(wallet?.balance || 0)<total){
-  message.textContent=
-   "Insufficient wallet balance. Please add funds.";
+  message.textContent="Insufficient wallet balance. Please add funds.";
   return;
  }
 
@@ -691,9 +732,7 @@ async function placeCustomerOrder(){
   const result=await response.json();
 
   if(!response.ok || !result.success){
-   throw new Error(
-    result.message || "Could not place your order."
-   );
+   throw new Error(result.message || "Could not place your order.");
   }
 
   const order=result.order || {};
@@ -729,10 +768,7 @@ async function placeCustomerOrder(){
  }
 }
 
-$("placeOrderButton").addEventListener(
- "click",
- placeCustomerOrder
-);
+$("placeOrderButton").addEventListener("click",placeCustomerOrder);
 
 // --------------------------------------------------
 // CUSTOMER ORDER HISTORY
@@ -778,40 +814,27 @@ async function loadOrders(){
       ${escapeHTML(order.order_status || order.payment_status || "Pending")}
      </span>
     </div>
-
     <div class="muted">
      ${escapeHTML(order.platform || "")}
      · Quantity: ${Number(order.quantity || 0).toLocaleString()}
     </div>
-
     <div class="muted">
      Target: ${escapeHTML(order.target_link || "Not recorded")}
     </div>
-
-    <div style="margin-top:5px">
-     ${money(order.amount)}
-    </div>
-
+    <div style="margin-top:5px">${money(order.amount)}</div>
     <div class="muted">
-     ${order.created_at
-       ? new Date(order.created_at).toLocaleString()
-       : ""}
+     ${order.created_at ? new Date(order.created_at).toLocaleString() : ""}
     </div>
    </div>
   `;
 
   container.innerHTML=orders.map(render).join("");
-
-  $("recentOrders").innerHTML=
-   orders.slice(0,3).map(render).join("");
+  $("recentOrders").innerHTML=orders.slice(0,3).map(render).join("");
 
  }catch(error){
   console.error("My orders error:",error);
-
   container.textContent="Unable to load orders: "+error.message;
-
-  $("recentOrders").textContent=
-   "Unable to load recent orders.";
+  $("recentOrders").textContent="Unable to load recent orders.";
  }
 }
 
@@ -848,9 +871,7 @@ async function loadTransactions(){
     <strong>${escapeHTML(item.type)}</strong>
     <strong>${money(item.amount)}</strong>
    </div>
-
    <div class="muted">${escapeHTML(item.description || "")}</div>
-
    <div class="muted">
     ${escapeHTML(item.status || "")}
     · ${new Date(item.created_at).toLocaleString()}
@@ -938,9 +959,7 @@ async function loadWithdrawals(){
   const result=await response.json();
 
   if(!response.ok || !result.success){
-   throw new Error(
-    result.message || "Unable to load withdrawal requests."
-   );
+   throw new Error(result.message || "Unable to load withdrawal requests.");
   }
 
   const requests=result.withdrawals || result.requests || [];
@@ -957,18 +976,13 @@ async function loadWithdrawals(){
      <strong>${money(request.amount)}</strong>
      <span class="pill">${escapeHTML(request.status || "pending")}</span>
     </div>
-
     <div class="muted">
      ${escapeHTML(request.network || "")}
      · ${escapeHTML(request.phone_number || "")}
     </div>
-
     <div class="muted">
-     ${request.created_at
-      ? new Date(request.created_at).toLocaleString()
-      : ""}
+     ${request.created_at ? new Date(request.created_at).toLocaleString() : ""}
     </div>
-
     ${request.admin_note ? `
      <div class="notice">
       Admin note: ${escapeHTML(request.admin_note)}
@@ -986,6 +1000,16 @@ async function loadWithdrawals(){
 async function submitWithdrawal(){
  const button=$("withdrawButton");
  const message=$("withdrawMessage");
+
+ // Check availability again before attempting submission.
+ // The server also independently blocks requests.
+ await loadWithdrawalAvailability();
+
+ if(!withdrawalsEnabled){
+  message.textContent=
+   "Withdrawals are temporarily unavailable. Your wallet balance remains recorded.";
+  return;
+ }
 
  const amount=Number($("withdrawAmount").value);
  const network=$("withdrawNetwork").value;
@@ -1021,7 +1045,7 @@ async function submitWithdrawal(){
  }
 
  if(!confirm(
-  `Confirm withdrawal request?\n\nAmount: ${money(amount)}\nNetwork: ${network}\nNumber: ${phone}\n\nYour funds will be reserved while your request is pending.`
+  `Confirm withdrawal request?\n\nAmount: ${money(amount)}\nNetwork: ${network}\nNumber: ${phone}`
  )){
   return;
  }
@@ -1047,13 +1071,10 @@ async function submitWithdrawal(){
   const result=await response.json();
 
   if(!response.ok || !result.success){
-   throw new Error(
-    result.message || "Unable to submit withdrawal request."
-   );
+   throw new Error(result.message || "Unable to submit withdrawal request.");
   }
 
-  message.textContent=
-   "Withdrawal request submitted successfully!";
+  message.textContent="Withdrawal request submitted successfully!";
 
   $("withdrawAmount").value="";
   $("withdrawNetwork").value="";
@@ -1074,15 +1095,9 @@ async function submitWithdrawal(){
  }
 }
 
-$("withdrawButton").addEventListener(
- "click",
- submitWithdrawal
-);
+$("withdrawButton").addEventListener("click",submitWithdrawal);
 
-$("refreshWithdrawals").addEventListener(
- "click",
- loadWithdrawals
-);
+$("refreshWithdrawals").addEventListener("click",loadWithdrawals);
 
 // --------------------------------------------------
 // REFERRAL CODE
