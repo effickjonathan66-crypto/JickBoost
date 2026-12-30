@@ -31,7 +31,7 @@ nav button.active{background:#7047D7;color:white}
 .page{display:none}
 .page.active{display:block}
 h3{margin:0 0 15px}
-input,select{width:100%;padding:13px;border:1px solid #ddd;border-radius:9px;font-size:15px;background:white;color:#28233A}
+input,select{width:100%;padding:13px;border:1px solid #ddd;border-radius:9px;font-size:15px;background:white;color:#28233A;min-width:0}
 label{display:block;font-size:13px;font-weight:bold;margin:13px 0 7px}
 .btn{border:0;border-radius:9px;padding:13px 16px;font-weight:bold;cursor:pointer}
 .btn-primary{background:#7047D7;color:white}
@@ -220,9 +220,7 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
 
   <!-- WITHDRAW -->
   <section class="page" id="withdraw">
-
    <div class="card">
-
     <h3>Withdraw Funds</h3>
 
     <div id="withdrawalPausedNotice" class="pause-notice hidden" role="status">
@@ -233,7 +231,6 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
     </div>
 
     <div id="withdrawalForm">
-
      <p class="muted">
       Request a withdrawal of eligible deposited funds to your Mobile Money account.
      </p>
@@ -268,7 +265,6 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
      <div class="notice">
       Withdrawal requests require administrator approval. Funds are reserved when a request is submitted. Rejected requests are refunded to your withdrawable wallet balance.
      </div>
-
     </div>
    </div>
 
@@ -285,40 +281,63 @@ footer{text-align:center;color:#888;font-size:12px;padding:25px}
   <section class="page" id="referrals">
    <div class="card">
     <h3>Referral Rewards</h3>
-    <p class="muted">Your referral reward balance.</p>
+    <p class="muted">Invite friends and earn GH₵1.00 for every eligible referral.</p>
+
     <div class="stat-value" id="referralPageBalance">GH₵0.00</div>
+    <div class="muted">Available referral reward balance (not withdrawable)</div>
+
+    <div class="cards" style="margin-top:18px">
+     <div class="card stat-card">
+      <div class="stat-label">Total Referrals</div>
+      <div class="stat-value" id="totalReferrals">0</div>
+     </div>
+     <div class="card stat-card">
+      <div class="stat-label">Pending</div>
+      <div class="stat-value" id="pendingReferrals">0</div>
+     </div>
+     <div class="card stat-card">
+      <div class="stat-label">Successful</div>
+      <div class="stat-value" id="successfulReferrals">0</div>
+     </div>
+    </div>
+
+    <div class="notice">
+     Total referral earnings: <strong id="totalReferralEarned">GH₵0.00</strong>
+    </div>
 
     <label for="referralCode">Your referral code</label>
     <div class="row-between">
      <input id="referralCode" readonly placeholder="Loading referral code">
-     <button class="btn btn-light" id="copyReferral">Copy</button>
+     <button class="btn btn-light" id="copyReferral" type="button">Copy</button>
+    </div>
+
+    <label for="referralLink">Your referral link</label>
+    <div class="row-between">
+     <input id="referralLink" readonly placeholder="Loading referral link">
+     <button class="btn btn-light" id="copyReferralLink" type="button">Copy</button>
     </div>
 
     <div class="notice">
-     Referral rewards are separate from your withdrawable balance. They cannot be cashed out.
+     <strong>How to earn:</strong><br>
+     1. Share your referral link with friends.<br>
+     2. Your friend registers using your link.<br>
+     3. Your friend completes their first successful paid order of at least GH₵10.00.<br>
+     4. You receive GH₵1.00 in referral rewards.
+     <br><br>
+     Referral rewards can be used for JickBoost services but cannot be withdrawn.
     </div>
 
-    <p class="muted" style="margin-top:15px">
-     Referral transfers are not enabled until the existing transfer function and its security checks have been verified.
-    </p>
+    <button class="btn btn-light full" id="refreshReferrals" type="button">
+     Refresh Referral Dashboard
+    </button>
+
+    <div id="referralMessage" class="status" aria-live="polite"></div>
    </div>
 
-   <!-- REFERRAL TRANSACTION HISTORY -->
    <div class="card">
-    <div class="row-between">
-     <h3>Referral Transaction History</h3>
-     <button class="btn btn-light" id="refreshReferralTransfers" type="button">
-      Refresh
-     </button>
-    </div>
-
-    <p class="muted">
-     View referral transfers received or sent from your account.
-    </p>
-
-    <div id="referralTransferHistory" class="empty">
-     Loading referral history...
-    </div>
+    <h3>My Referrals</h3>
+    <p class="muted">Track the customers who registered using your referral code.</p>
+    <div id="referralHistory" class="empty">Loading referrals...</div>
    </div>
   </section>
 
@@ -378,8 +397,6 @@ let currentSession = null;
 let wallet = null;
 let availableServices = [];
 
-// Fail closed: withdrawals stay disabled unless the server
-// explicitly confirms that they are enabled.
 let withdrawalsEnabled = false;
 
 function money(value){
@@ -405,6 +422,10 @@ function showPage(page){
  document.querySelectorAll("#navigation button").forEach(button=>{
   button.classList.toggle("active",button.dataset.page===page);
  });
+
+ if(page==="referrals"){
+  loadReferralDashboard();
+ }
 }
 
 $("navigation").addEventListener("click",event=>{
@@ -429,10 +450,8 @@ function updateWithdrawalInterface(){
  if(!withdrawalsEnabled){
   pausedNotice.classList.remove("hidden");
   withdrawalForm.classList.add("hidden");
-
   $("withdrawMessage").textContent=
    "New withdrawal requests are temporarily paused.";
-
  }else{
   pausedNotice.classList.add("hidden");
   withdrawalForm.classList.remove("hidden");
@@ -504,7 +523,7 @@ async function loadAccount(){
   loadTransactions(),
   loadWithdrawals(),
   loadWithdrawalAvailability(),
-  loadReferralTransfers()
+  loadReferralDashboard()
  ]);
 }
 
@@ -538,8 +557,6 @@ async function loadWallet(){
 
  $("referralCode").value =
   String(wallet.referral_code || "").trim() || "Not assigned";
-
- $("referralCode").readOnly=true;
 
  updateOrderCalculation();
 }
@@ -613,11 +630,7 @@ $("serviceList").addEventListener("click",event=>{
  if(!button) return;
 
  $("orderService").value=button.dataset.serviceId;
-
- $("orderService").dispatchEvent(
-  new Event("change")
- );
-
+ $("orderService").dispatchEvent(new Event("change"));
  showPage("services");
  $("orderQuantity").focus();
 });
@@ -638,8 +651,7 @@ function updateOrderCalculation(){
  const service=getSelectedService();
  const quantity=Number($("orderQuantity").value);
 
- $("orderWalletBalance").textContent=
-  money(wallet?.balance);
+ $("orderWalletBalance").textContent=money(wallet?.balance);
 
  if(!service){
   $("orderRate").textContent="GH₵0.00";
@@ -901,82 +913,125 @@ async function loadTransactions(){
 }
 
 // --------------------------------------------------
-// REFERRAL TRANSACTION HISTORY
+// SECURE REFERRAL DASHBOARD
 // --------------------------------------------------
 
-async function loadReferralTransfers(){
- const container=$("referralTransferHistory");
+async function loadReferralDashboard(){
+ const container=$("referralHistory");
+ const message=$("referralMessage");
 
- container.textContent="Loading referral history...";
+ container.textContent="Loading referrals...";
+ message.textContent="";
 
  try{
-  if(!currentUser?.id){
+  if(!currentSession?.access_token){
    throw new Error("Please log in again.");
   }
 
-  const {data,error}=await db
-   .from("referral_transfers")
-   .select("id,sender_id,recipient_id,amount,fee,status,created_at")
-   .or(
-    `sender_id.eq.${currentUser.id},recipient_id.eq.${currentUser.id}`
-   )
-   .order("created_at",{ascending:false})
-   .limit(50);
+  const response=await fetch("/api/referrals/my",{
+   method:"GET",
+   headers:{
+    "Authorization":"Bearer "+currentSession.access_token
+   },
+   cache:"no-store"
+  });
 
-  if(error){
-   throw error;
+  const result=await response.json();
+
+  if(!response.ok || !result.success){
+   throw new Error(
+    result.message || "Could not load referral information."
+   );
   }
 
-  if(!data || data.length===0){
+  const stats=result.statistics || {};
+  const referrals=result.referrals || [];
+  const code=String(result.referral_code || "").trim();
+
+  $("referralCode").value=code || "Not assigned";
+  $("referralPageBalance").textContent=
+   money(result.referral_balance);
+
+  $("totalReferrals").textContent=
+   Number(stats.total_referrals || 0);
+
+  $("pendingReferrals").textContent=
+   Number(stats.pending_referrals || 0);
+
+  $("successfulReferrals").textContent=
+   Number(stats.successful_referrals || 0);
+
+  $("totalReferralEarned").textContent=
+   money(stats.total_earned);
+
+  $("referralLink").value=code
+   ? "https://jickboost.onrender.com/register.html?ref="+
+      encodeURIComponent(code)
+   : "Not assigned";
+
+  $("referralBalance").textContent=
+   money(result.referral_balance);
+
+  if(!referrals.length){
    container.innerHTML=
-    '<div class="empty">No referral transactions yet.</div>';
+    '<div class="empty">You have no referrals yet. Share your referral link to get started!</div>';
    return;
   }
 
-  container.innerHTML=data.map(item=>{
-   const received=
-    String(item.recipient_id)===String(currentUser.id);
+  container.innerHTML=referrals.map(item=>{
+   const status=String(item.status || "pending").toLowerCase();
 
-   const direction=received?"Received":"Sent";
+   const statusLabel=status==="rewarded"
+    ? "Successful"
+    : status==="pending"
+     ? "Pending"
+     : status;
+
+   const date=item.created_at
+    ? new Date(item.created_at).toLocaleString()
+    : "Date unavailable";
+
+   const reward=status==="rewarded"
+    ? money(item.reward_amount)
+    : "Not yet earned";
 
    return `
     <div class="list-item">
      <div class="row-between">
-      <strong>Referral transfer ${direction}</strong>
-      <span class="pill">
-       ${escapeHTML(item.status || "Pending")}
-      </span>
+      <strong>Referral</strong>
+      <span class="pill">${escapeHTML(statusLabel)}</span>
+     </div>
+
+     <div class="muted" style="margin-top:7px">
+      Registered: ${escapeHTML(date)}
      </div>
 
      <div style="margin-top:7px">
-      <strong>${money(item.amount)}</strong>
+      Reward: <strong>${escapeHTML(reward)}</strong>
      </div>
 
-     <div class="muted">
-      Transfer fee: ${money(item.fee)}
-     </div>
-
-     <div class="muted">
-      ${item.created_at
-       ? new Date(item.created_at).toLocaleString()
-       : ""}
-     </div>
+     ${item.rewarded_at ? `
+      <div class="muted">
+       Rewarded: ${escapeHTML(
+        new Date(item.rewarded_at).toLocaleString()
+       )}
+      </div>
+     ` : ""}
     </div>
    `;
   }).join("");
 
  }catch(error){
-  console.error("Referral transfer history:",error);
-
+  console.error("Referral dashboard:",error);
   container.textContent=
-   "Unable to load referral history: "+
-   (error.message || "Please try again.");
+   "Unable to load referrals: "+error.message;
+  message.textContent=error.message;
  }
 }
 
-$("refreshReferralTransfers").addEventListener(
+$("refreshReferrals").addEventListener(
  "click",
- loadReferralTransfers
+ loadReferralDashboard
 );
 
 // --------------------------------------------------
@@ -1190,28 +1245,38 @@ async function submitWithdrawal(){
 }
 
 $("withdrawButton").addEventListener("click",submitWithdrawal);
-
 $("refreshWithdrawals").addEventListener("click",loadWithdrawals);
 
 // --------------------------------------------------
-// REFERRAL CODE
+// COPY REFERRAL CODE AND LINK
 // --------------------------------------------------
 
-$("copyReferral").addEventListener("click",async()=>{
- const code=$("referralCode").value;
-
- if(!code || code==="Not assigned"){
-  alert("No referral code is available yet.");
+async function copyReferralText(value,successMessage){
+ if(!value || value==="Not assigned"){
+  alert("This referral information is not available yet.");
   return;
  }
 
  try{
-  await navigator.clipboard.writeText(code);
-  alert("Referral code copied.");
- }catch{
-  $("referralCode").select();
-  alert("Select and copy your referral code.");
+  await navigator.clipboard.writeText(value);
+  alert(successMessage);
+ }catch(error){
+  alert("Copy was unsuccessful. Please select and copy the text manually.");
  }
+}
+
+$("copyReferral").addEventListener("click",()=>{
+ copyReferralText(
+  $("referralCode").value,
+  "Referral code copied successfully!"
+ );
+});
+
+$("copyReferralLink").addEventListener("click",()=>{
+ copyReferralText(
+  $("referralLink").value,
+  "Referral link copied successfully!"
+ );
 });
 
 // --------------------------------------------------
