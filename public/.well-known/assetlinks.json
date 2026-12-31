@@ -1,17 +1,11 @@
 [
   {
-    "relation": [
-      "delegate_permission/common.handle_all_urls",
-      "delegate_permission/common.get_login_creds"
-    ],
+    "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
       "package_name": "com.onrender.jickboost.twa",
-      "sha256_cert_fingerprints": [
-        "74:E0:BB:97:4A:AA:36:A8:42:A2:CD:C2:44:17:D4:C1:43:78:27:3D:D4:9E:FD:10:7D:6A:3F:73:02:D5:2C:17",
-        "C7:14:8D:F5:BA:B8:6D:DF:53:14:16:B2:44:55:B2:B3:D4:FE:01:1A:64:46:65:04:F7:5E:92:84:B6:F5:95:BF",
-        "62:3B:E5:51:FC:08:0D:A7:57:8C:85:A6:48:FA:B6:C2:D3:F7:F8:81:93:6D:68:2E:82:E0:37:D6:76:35:FD:60"
-      ]
+      "sha256_cert_fingerprints":
+        ["74:E0:BB:97:4A:AA:36:A8:42:A2:CD:C2:44:17:D4:C1:43:78:27:3D:D4:9E:FD:10:7D:6A:3F:73:02:D5:2C:17"]
     }
   }
 ]
