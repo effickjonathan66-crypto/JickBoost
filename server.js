@@ -6,6 +6,7 @@ const path = require("path");
 const cors = require("cors");
 const helmet = require("helmet");
 const crypto = require("crypto");
+const fs = require("fs");
 const { createClient } = require("@supabase/supabase-js");
 
 const app = express();
@@ -13,9 +14,7 @@ const PORT = process.env.PORT || 3000;
 
 const BACHS_API_URL = "https://api.bachs.io";
 const MIN_DEPOSIT = 10;
-
 const WITHDRAWALS_ENABLED = false;
-
 const ADMIN_EMAIL = "jonathaneffick158@gmail.com";
 
 const ALLOWED_CATEGORIES = [
@@ -1161,7 +1160,6 @@ app.patch(
       }
 
       if (status === "paid") {
-
         if (
           paymentReference.length < 5 ||
           paymentReference.length > 100 ||
@@ -1790,20 +1788,53 @@ app.use("/api", (req, res) => {
 // GOOGLE PLAY DIGITAL ASSET LINKS
 // --------------------------------------------------
 
-app.get("/.well-known/assetlinks.json", (req, res, next) => {
-  res.type("application/json");
-
-  res.sendFile(
-    path.join(
-      __dirname,
-      "public",
-      ".well-known",
-      "assetlinks.json"
-    ),
-    error => {
-      if (error) next(error);
-    }
+app.get("/.well-known/assetlinks.json", (req, res) => {
+  const assetLinksPath = path.join(
+    __dirname,
+    "public",
+    ".well-known",
+    "assetlinks.json"
   );
+
+  fs.readFile(assetLinksPath, "utf8", (error, contents) => {
+    if (error) {
+      console.error(
+        "Assetlinks file error:",
+        error.code,
+        error.message,
+        "Expected path:",
+        assetLinksPath
+      );
+
+      return res.status(404).json({
+        success: false,
+        message: "Digital Asset Links file not found"
+      });
+    }
+
+    try {
+      const parsed = JSON.parse(contents);
+
+      if (!Array.isArray(parsed)) {
+        throw new Error("Assetlinks JSON must be an array");
+      }
+
+      res.set({
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-cache"
+      });
+
+      return res.status(200).json(parsed);
+
+    } catch (parseError) {
+      console.error("Invalid assetlinks JSON:", parseError.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Digital Asset Links JSON is invalid"
+      });
+    }
+  });
 });
 
 // --------------------------------------------------
