@@ -1787,6 +1787,26 @@ app.use("/api", (req, res) => {
 });
 
 // --------------------------------------------------
+// GOOGLE PLAY DIGITAL ASSET LINKS
+// --------------------------------------------------
+
+app.get("/.well-known/assetlinks.json", (req, res, next) => {
+  res.type("application/json");
+
+  res.sendFile(
+    path.join(
+      __dirname,
+      "public",
+      ".well-known",
+      "assetlinks.json"
+    ),
+    error => {
+      if (error) next(error);
+    }
+  );
+});
+
+// --------------------------------------------------
 // SERVE WEBSITE FILES
 // --------------------------------------------------
 
